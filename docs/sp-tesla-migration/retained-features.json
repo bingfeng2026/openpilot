@@ -215,7 +215,7 @@
         "agnos_c3_boot_chain": "1ec51c0e5ef0f7ab5e00ecc4edeb5b60a39d245b",
         "agnos_c3_boot_chain_repository": "https://jihulab.com/mr-one/openpilot"
       },
-      "contract": "New simple-SPI host C++/Python, application, bootstub and compiled safety must be one version set. Preserve DOS/F4 reset-cookie/HardFault and H7 support. Old ac0f SPI and new host do not interoperate; upgrade/rollback must restore host+main+bootstub coherently. C3/tici uses AGNOS19.9 system plus pinned mr-one C3 abl/xbl/xbl_config/boot, selected by launch and OTA and guarded before writes. C3X/C4 use stock19.9; C3XL uses the same official19.9 system with its independent validated mr-one boot-chain manifest; invalid/empty/unreadable explicit profile fails closed, never falls into a standard image.",
+      "contract": "New simple-SPI host C++/Python, application, bootstub and compiled safety must be one version set. Preserve DOS/F4 reset-cookie/HardFault and H7 support. Old ac0f SPI and new host do not interoperate; upgrade/rollback must restore host+main+bootstub coherently. C3/tici uses AGNOS20.1 system plus pinned mr-one C3 abl/xbl/xbl_config and the 20.1 C3 kernel, selected by launch and OTA and guarded before writes. C3X/C4 use pinned20.1; C3XL uses the same pinned20.1 system with its independent manifest retaining its mr-one early boot chain; invalid/empty/unreadable explicit profile fails closed, never falls into a standard image.",
       "verification": [
         "tools/sp_tesla_e2e/agnos_profile_e2e.py --output <artifact.json>",
         "panda/tests/spi_protocol_e2e.py <absolute repo root> <artifact directory>",

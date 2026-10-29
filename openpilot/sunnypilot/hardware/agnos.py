@@ -17,9 +17,9 @@ class UnsafeBootChainManifest(RuntimeError):
   pass
 
 
-# Known-good images from mr-one/openpilot:c3xl-dev@16c99e6b0b.
-# Matching entries are safe to flash automatically; changed entries must first
-# be validated on C3XL hardware and deliberately updated here.
+# Retain mr-one/c3xl-dev@16c99e6b0b early boot images with the pinned 20.1 kernel.
+# Kernel source: onemiless/openpilot@12a0e0c85b, release/agnos/20.1.
+# Hash validation does not establish C3XL physical compatibility.
 C3XL_BOOT_CHAIN_ALLOWLIST: Mapping[str, BootChainImage] = {
   "xbl": BootChainImage(
     hash="e8acf2a9cc7f0ce84cb803bfea9477f765c0d7b4daf26048e59651b9e6a7bfbb",
@@ -47,14 +47,14 @@ C3XL_BOOT_CHAIN_ALLOWLIST: Mapping[str, BootChainImage] = {
     size=40336,
   ),
   "boot": BootChainImage(
-    hash="0191529aa97d90d1fa04b472d80230b777606459e1e1e9e2323c9519839827b4",
-    hash_raw="0191529aa97d90d1fa04b472d80230b777606459e1e1e9e2323c9519839827b4",
-    size=18515968,
+    hash="08a5e265076d5812bfb260fef02d0695aadb117bd4f74258497aab9fd80ea012",
+    hash_raw="08a5e265076d5812bfb260fef02d0695aadb117bd4f74258497aab9fd80ea012",
+    size=17991680,
   ),
 }
 
 
-# C3/tici requires the independent mr-one/c3-dev@1ec51c0e boot chain.
+# C3/tici retains mr-one/c3-dev@1ec51c0e early boot images with the pinned 20.1 kernel.
 # A newer stock 3X/four ABL can reject C3 before Linux starts.
 C3_BOOT_CHAIN_ALLOWLIST: Mapping[str, BootChainImage] = {
   "xbl": BootChainImage(
@@ -73,9 +73,9 @@ C3_BOOT_CHAIN_ALLOWLIST: Mapping[str, BootChainImage] = {
     size=274432,
   ),
   "boot": BootChainImage(
-    hash="0191529aa97d90d1fa04b472d80230b777606459e1e1e9e2323c9519839827b4",
-    hash_raw="0191529aa97d90d1fa04b472d80230b777606459e1e1e9e2323c9519839827b4",
-    size=18515968,
+    hash="08a5e265076d5812bfb260fef02d0695aadb117bd4f74258497aab9fd80ea012",
+    hash_raw="08a5e265076d5812bfb260fef02d0695aadb117bd4f74258497aab9fd80ea012",
+    size=17991680,
   ),
 }
 

@@ -313,3 +313,22 @@ shell/profile/updater checks for19.7-to19.9, no reflash when19.9 is installed,
 rejection of a missing/tampered manifest, and independent C3/C4 selection.
 Host validation does not establish C3XL physical boot/SPI/camera/inference or
 road acceptance; do not transfer C3's installed19.9 result to C3XL.
+
+
+## 20.1 target (2026-10-29)
+
+`dev-sp` now selects 20.1 in its checked-in launch configuration and OTA path.
+The manifests pin system `7300706856a09243c7667add29e88904b09b6d989a4159b766e16ef2ee3c81dd`;
+C3/C3XL retain their independent early boot images and use kernel
+`08a5e265076d5812bfb260fef02d0695aadb117bd4f74258497aab9fd80ea012`
+from onemiless/openpilot release source `12a0e0c85ba9b0f9991a2e3c5627ffd9a58375fa`.
+The standard manifest uses that source's 3X/four kernel separately.
+C3 80c4514b's active boot_b readback matches the C3 kernel hash and size
+(17991680 bytes). Its installed system is already 20.1, so deployment must not
+write OS partitions or require an AGNOS_VERSION launch override.
+
+Run both existing AGNOS E2E scripts with `--output <artifact.json>`; they cover
+shell selection, guarded manifests, old-system update selection and no OS flash
+when 20.1 is installed. Configuration proof does not establish C3XL physical
+compatibility or C3 camera/inference/road acceptance. Preserve the previous
+runtime directory, launcher and parameters for rollback.

@@ -20,7 +20,7 @@ EXPECTED = {
   "xbl": "e8acf2a9cc7f0ce84cb803bfea9477f765c0d7b4daf26048e59651b9e6a7bfbb",
   "xbl_config": "758552ecf92b5569677197783bf0ccb73d7f961685308e45d3276ac9dd974f85",
   "abl": "32a2174b5f764e95dfc54cf358ba01752943b1b3b90e626149c3da7d5f1830b6",
-  "boot": "0191529aa97d90d1fa04b472d80230b777606459e1e1e9e2323c9519839827b4",
+  "boot": "08a5e265076d5812bfb260fef02d0695aadb117bd4f74258497aab9fd80ea012",
 }
 C3 = "openpilot/common/hardware/comma/agnos-c3.json"
 
@@ -31,10 +31,10 @@ def run(output):
     directory = Path(temp)
     model = directory / "model"
     for physical, profile, version, manifest in [
-      ("tici", "standard", "19.9", C3),
-      ("tizi", "standard", "19.9", "openpilot/common/hardware/comma/agnos.json"),
-      ("mici", "standard", "19.9", "openpilot/common/hardware/comma/agnos.json"),
-      ("tici", "c3xl", "19.9", "openpilot/common/hardware/comma/agnos-c3xl.json"),
+      ("tici", "standard", "20.1", C3),
+      ("tizi", "standard", "20.1", "openpilot/common/hardware/comma/agnos.json"),
+      ("mici", "standard", "20.1", "openpilot/common/hardware/comma/agnos.json"),
+      ("tici", "c3xl", "20.1", "openpilot/common/hardware/comma/agnos-c3xl.json"),
     ]:
       model.write_bytes(f"comma {physical}".encode() + b"\0")
       env = os.environ | {"SUNNYPILOT_HARDWARE_PROFILE": profile, "SUNNYPILOT_HARDWARE_MODEL_FILE": str(model), "AGNOS_VERSION": ""}
@@ -51,7 +51,8 @@ def run(output):
         assert all(by_name[n]["hash_raw"] == digest and by_name[n]["hash"] == digest for n, digest in EXPECTED.items())
         stock = json.loads((ROOT / "openpilot/common/hardware/comma/agnos.json").read_text())
         assert by_name["system"] == next(p for p in stock if p["name"] == "system")
-        cases.append({"scenario": "mr_one_four_images_stock_19_9_system", "passed": True})
+        assert by_name["system"]["hash_raw"] == "7300706856a09243c7667add29e88904b09b6d989a4159b766e16ef2ee3c81dd"
+        cases.append({"scenario": "mr_one_four_images_stock_20_1_system", "passed": True})
         for name in EXPECTED:
           for change in ("hash", "missing", "full_check", "has_ab"):
             altered = copy.deepcopy(parts)
@@ -94,6 +95,14 @@ def run(output):
           updated.handle_agnos_update()
         assert flashed == [{"manifest": C3, "slot": 0}], flashed
         cases.append({"scenario": "actual_updater_uses_guarded_c3_manifest", "passed": True, "boundary": flashed})
+        with (
+          patch.object(updated, "OVERLAY_MERGED", str(staged)),
+          patch.object(updated.HARDWARE, "get_os_version", return_value="20.1"),
+          patch.object(agnos, "flash_agnos_update") as flash,
+        ):
+          updated.handle_agnos_update()
+          flash.assert_not_called()
+        cases.append({"scenario": "installed_20_1_never_flashes_os", "passed": True})
       except (FileNotFoundError, AssertionError) as error:
         cases.append({"scenario": "c3_manifest_closure", "passed": False, "error": str(error)})
   result = {
