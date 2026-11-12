@@ -883,3 +883,39 @@ msgstr "✓ 已订阅"
 msgid "🔥 Firehose Mode 🔥"
 msgstr "🔥 Firehose 模式 🔥"
 
+
+msgid "Bluetooth"
+msgstr "蓝牙"
+
+msgid "Nearby BLE devices"
+msgstr "附近的 BLE 设备"
+
+msgid "Bluetooth Address"
+msgstr "蓝牙地址"
+
+msgid "No Bluetooth adapter found"
+msgstr "未检测到蓝牙控制器"
+
+msgid "No devices found"
+msgstr "未发现设备"
+
+msgid "Bluetooth operation failed. Please try again."
+msgstr "蓝牙操作失败，请重试。"
+
+msgid "Connect"
+msgstr "连接"
+
+msgid "Disconnect"
+msgstr "断开"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Scan"
+msgstr "扫描"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Scanning..."
+msgstr "扫描中…"
