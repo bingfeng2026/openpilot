@@ -37,6 +37,7 @@ class AutoLaneChangeController:
   def __init__(self, desire_helper):
     self.DH = desire_helper
     self.params = Params()
+    self.ble_turn_signals_configured = bool(self.params.get("TeslaBleTurnSignalDevice", return_default=True))
 
     self.lane_change_wait_timer = 0.0
     self.param_read_counter = 0
@@ -86,7 +87,8 @@ class AutoLaneChangeController:
     # 2. Brake wasn't previously pressed
     # 3. We've waited long enough
 
-    if self.lane_change_set_timer in (AutoLaneChangeMode.OFF, AutoLaneChangeMode.NUDGE):
+    # External indicator requests still require the driver to confirm a lane change.
+    if self.ble_turn_signals_configured or self.lane_change_set_timer in (AutoLaneChangeMode.OFF, AutoLaneChangeMode.NUDGE):
       return False
 
     if self.prev_brake_pressed:

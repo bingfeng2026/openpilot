@@ -10,6 +10,8 @@ from typing import Any
 
 from openpilot.sunnypilot.selfdrive.car.tesla.ambient_lighting import AmbientLightingController
 from openpilot.sunnypilot.selfdrive.car.tesla.control_profile import snapshot_as_dict
+from openpilot.sunnypilot.selfdrive.car.tesla.turn_signals import PEER_PARAM, TeslaBleTurnSignals
+from opendbc.sunnypilot.car.tesla.values import TeslaFlagsSP, TeslaSafetyFlagsSP
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Mode
 
 from openpilot.sunnypilot.selfdrive.traffic_control.tesla_observer import (
@@ -21,7 +23,7 @@ CONTEXT_STALE_S = 0.2
 LIGHTING_STALE_NS = 2_000_000_000
 LIGHTING_MESSAGE = "ID3F5VCFRONT_lighting"
 DISPLAY_MESSAGE = "UI_status2"
-CONTEXT_SERVICES = ("selfdriveStateSP",)
+CONTEXT_SERVICES = ("selfdriveStateSP", "bleTurnIntent")
 
 
 def longitudinal_context(sm, now: float) -> tuple[int, bool, bool, float, bool, bool, bool, float, bool, float, bool]:
@@ -72,6 +74,7 @@ class TeslaCardAdapter:
     self.lighting_parser = self._create_lighting_parser() if self.enabled else None
     self.speed_limit_assist_configured: bool | None = None
     self.ambient = AmbientLightingController() if self.enabled else None
+    self.turn_signals = TeslaBleTurnSignals(False, "") if self.enabled else None
 
     self._startup_configured = False
     if params is not None:
@@ -117,6 +120,7 @@ class TeslaCardAdapter:
 
     for mono_time, frames in can_list:
       for address, data, source in frames:
+        self.turn_signals.observe_frame(mono_time, address, data, source)
         if self.ambient is not None:
           self.ambient.observe_frame(mono_time, address, data, source)
         if update_template is not None and source == self.VEHICLE_BUS and address == self.SPEED_BUTTON_ADDRESS:
@@ -132,10 +136,17 @@ class TeslaCardAdapter:
     left_level = int(getattr(state, "tesla_blindspot_left_level", 2 if getattr(car_state, "leftBlindspot", False) else 0))
     right_level = int(getattr(state, "tesla_blindspot_right_level", 2 if getattr(car_state, "rightBlindspot", False) else 0))
     self.ambient.update_blindspot(left_level, right_level, self._night_mode(now_nanos), now_nanos)
-    return self.ambient.take_can_sends(now_nanos)
+    controls_fresh = self.sm.valid["carControl"] and 0 <= now_nanos * 1e-9 - self.sm.recv_time["carControl"] <= CONTEXT_STALE_S
+    turn_sends = self.turn_signals.update(car_state, car_control.enabled and car_control.latActive and controls_fresh, now_nanos)
+    return self.ambient.take_can_sends(now_nanos) + turn_sends
 
   def service_params(self, params) -> None:
     if self.enabled and not self._startup_configured:
+      peer = params.get(PEER_PARAM, return_default=True)
+      has_vehicle_bus = bool(self.car_interface.CP_SP.flags & TeslaFlagsSP.HAS_VEHICLE_BUS)
+      self.turn_signals = TeslaBleTurnSignals(bool(peer) and has_vehicle_bus, peer)
+      if self.turn_signals.enabled:
+        self.car_interface.CP_SP.safetyParam |= TeslaSafetyFlagsSP.BLE_TURN_SIGNALS
       update_config = getattr(getattr(self.car_interface, "CS", None), "update_config", None)
       if update_config is not None:
         update_config(snapshot_as_dict(params))
@@ -153,6 +164,9 @@ class TeslaCardAdapter:
     )
 
   def update_context(self, now: float | None = None) -> None:
+    if self.enabled and self.sm.updated["bleTurnIntent"]:
+      intent = self.sm["bleTurnIntent"]
+      self.turn_signals.observe_intent(str(intent.direction), intent.receivedNanos, intent.sourceAddress, self.sm.valid["bleTurnIntent"])
     state = getattr(self.car_interface, "CS", None)
     update_longitudinal = getattr(state, "update_longitudinal_context", None)
     if not self.enabled or update_longitudinal is None:

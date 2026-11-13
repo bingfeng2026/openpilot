@@ -606,7 +606,16 @@ struct TrafficRadarState @0xcb9fd56c7057593a {
   stopSafetyAllowed @32 :Bool;  # All STOP gates except raw CAN freshness.
 }
 
-struct CustomReserved11 @0xc2243c65e0340384 {
+struct BleTurnIntent @0xc2243c65e0340384 {
+  receivedNanos @0 :UInt64;
+  direction @1 :Direction;
+  sourceAddress @2 :Text;
+
+  enum Direction {
+    none @0;
+    left @1;
+    right @2;
+  }
 }
 
 struct CustomReserved12 @0x9ccdc8676701b412 {

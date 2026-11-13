@@ -4,7 +4,6 @@ This receiver does not send CAN or alter carControl/carState.
 """
 
 import argparse
-import asyncio
 import json
 import struct
 import time
@@ -27,39 +26,11 @@ def decode_notification(packet: bytes) -> dict:
   return frame
 
 
-async def receive(address: str, seconds: float):
-  from bleak import BleakClient
+def receive(address: str, seconds: float | None = None):
+  from openpilot.system.ui.lib.bluetooth_manager import BluetoothManager
 
-  failed = asyncio.get_running_loop().create_future()
-
-  def notify(_characteristic, data):
-    if failed.done():
-      return
-    try:
-      frame = decode_notification(data)
-    except ValueError as error:
-      failed.set_exception(error)
-      return
-    print(json.dumps({"received_ns": time.monotonic_ns(), **frame}), flush=True)
-
-  def disconnected(_client):
-    if not failed.done():
-      failed.set_exception(ConnectionError("Kimi ESP32 BLE disconnected"))
-
-  try:
-    async with BleakClient(address, disconnected_callback=disconnected) as client:
-      if client.services.get_service(SERVICE_UUID) is None:
-        raise ValueError("The selected device does not expose the Kimi CH CAN service")
-      await client.start_notify(TX_UUID, notify)
-      print(json.dumps({"type": "connected", "address": address}), flush=True)
-      try:
-        await asyncio.wait_for(asyncio.shield(failed), seconds)
-      except TimeoutError:
-        pass
-  finally:
-    if failed.done() and not failed.cancelled():
-      failed.exception()
-    failed.cancel()
+  for packet in BluetoothManager().notifications(address, SERVICE_UUID, TX_UUID, seconds):
+    yield {"received_ns": time.monotonic_ns(), **decode_notification(packet)}
 
 
 if __name__ == "__main__":
@@ -69,4 +40,5 @@ if __name__ == "__main__":
   args = parser.parse_args()
   if args.seconds <= 0:
     parser.error("--seconds must be positive")
-  asyncio.run(receive(args.address, args.seconds))
+  for frame in receive(args.address, args.seconds):
+    print(json.dumps(frame), flush=True)
