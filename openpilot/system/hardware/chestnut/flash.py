@@ -114,8 +114,9 @@ def open_device(path):
   return os.open(f"/dev/bus/usb/{bus:03d}/{dev:03d}", os.O_RDWR)
 
 
-def link_up() -> bool:
-  # asm enumerates on USB-C alone, gpu is only usable once pcie link is up
+def set_pcie_power(enabled: bool) -> bool:
+  # F3 is the volatile PCIe rail control: writing 0 powers the eGPU down
+  # without touching persistent state, so the next boot still enumerates.
   try:
     path, _, _ = find_chestnut(runtime=True)
     if path is None:
@@ -124,14 +125,28 @@ def link_up() -> bool:
   except (OSError, RuntimeError):
     return False
   try:
-    fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0x40, 0xF3, 1, 0, 0, 2000, None))
-    buf = (ctypes.c_ubyte * 1)()
-    fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0xC0, 0xE4, 0xB450, 0, 1, 1000, ctypes.cast(buf, ctypes.c_void_p)))
-    return buf[0] == 0x78  # LTSSM L0
-  except OSError:
+    fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0x40, 0xF3, 1 if enabled else 0, 0, 0, 2000, None))
+    samples = []
+    for _ in range(1 if enabled else 4):
+      buf = (ctypes.c_ubyte * 1)()
+      fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0xC0, 0xE4, 0xB450, 0, 1, 1000, ctypes.cast(buf, ctypes.c_void_p)))
+      samples.append(buf[0])
+      if enabled:
+        return buf[0] == 0x78  # LTSSM L0
+      if buf[0] != 0x78:
+        return True  # link left L0: the rail is down
+      time.sleep(0.5)
     return False
+  except OSError:
+    # A read that fails after F3=0 means the device already stopped responding.
+    return not enabled
   finally:
     os.close(fd)
+
+
+def link_up() -> bool:
+  # asm enumerates on USB-C alone, gpu is only usable once pcie link is up
+  return set_pcie_power(True)
 
 
 def claim_interface(path, setup=False):
