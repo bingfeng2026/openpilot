@@ -42,8 +42,7 @@ def end_longitudinal_session(params, consumers) -> None:
 
 
 def legacy_experimental_enabled(CP, params) -> bool:
-  if CP is None or CP.brand != "tesla":
-    return False
-  active = params.get(ACTIVE_BACKEND_PARAM)
-  value = active if active is not None else params.get(DESIRED_BACKEND_PARAM, return_default=True)
-  return get_backend(value).id != BackendId.OFFICIAL
+  # Tesla always exposes the legacy ExperimentalMode toggle, independent of the
+  # selected longitudinal backend. Other brands use the official experimental
+  # path only, so the toggle stays hidden there.
+  return CP is not None and CP.brand == "tesla"
