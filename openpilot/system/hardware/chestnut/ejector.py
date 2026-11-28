@@ -16,6 +16,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.system.hardware.chestnut.flash import set_pcie_power
 
 GPU_USER_MARKERS = ("modeld", "ModelState", "DEV=USB+AMD")
+GPU_USER_EXCLUDES = ("warmup",)
 WAIT_FOR_USERS_TIMEOUT = 10.0
 
 
@@ -32,6 +33,8 @@ def gpu_users() -> list[str]:
       with open(f"/proc/{entry}/cmdline", "rb") as f:
         cmdline = f.read().replace(b"\0", b" ").decode("utf-8", errors="replace").strip()
     except OSError:
+      continue
+    if any(marker in cmdline for marker in GPU_USER_EXCLUDES):
       continue
     if any(marker in cmdline for marker in GPU_USER_MARKERS):
       users.append(f"{entry}: {cmdline[:200]}")
