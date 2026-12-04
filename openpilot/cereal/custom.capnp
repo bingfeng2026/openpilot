@@ -613,7 +613,16 @@ struct TrafficRadarState @0xcb9fd56c7057593a {
   stopSafetyAllowed @32 :Bool;  # All STOP gates except raw CAN freshness.
 }
 
-struct CustomReserved11 @0xc2243c65e0340384 {
+struct GpsLocationSP @0xc2243c65e0340384 {
+  latitude @0 :Float64;
+  longitude @1 :Float64;
+  speed @2 :Float32;
+  bearingDeg @3 :Float32;
+  horizontalAccuracy @4 :Float32;  # m
+  bearingAccuracyDeg @5 :Float32;
+  hasFix @6 :Bool;
+  gpsOK @7 :Bool;  # a raw fix arrived in the last 2 s
+  fused @8 :Bool;  # false while passing the raw fix through
 }
 
 struct CustomReserved12 @0x9ccdc8676701b412 {
