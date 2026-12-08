@@ -86,6 +86,7 @@ on:
           - 2026 World Models
           - 2026 Deep RL Models
           - Custom Merge Models
+          - sunnypilot Models
           - Other
       custom_model_folder:
         description: 'Custom model folder name (if "Other" selected)'
