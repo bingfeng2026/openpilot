@@ -3,8 +3,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from collections.abc import Callable
 from functools import partial
 
-from jeepney.wrappers import DBusErrorResponse
-
+from openpilot.common.swaglog import cloudlog
 from openpilot.system.ui.lib.bluetooth_manager import BluetoothManager, BluetoothState
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import ButtonActionSP, ListItemSP, ToggleActionSP
@@ -63,7 +62,8 @@ class BluetoothLayout(Widget):
     if self._future is not None and self._future.done():
       try:
         self._state = self._future.result()
-      except (DBusErrorResponse, OSError, TimeoutError):
+      except Exception:
+        cloudlog.exception("bluetooth operation failed")
         self._error = tr("Bluetooth operation failed. Please try again.")
       self._future = None
       self._last_refresh = time.monotonic()
