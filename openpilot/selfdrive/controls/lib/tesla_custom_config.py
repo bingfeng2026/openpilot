@@ -10,6 +10,7 @@ import os
 CONFIG_PATH = "/data/tesla_custom_config.json"
 TLSSC_FLAG_PATH = "/data/tesla_tlssc"
 COEXIST_FLAG_PATH = "/data/tesla_coexist"
+E2E_SET_SPEED_FLAG_PATH = "/data/e2e_set_speed"
 
 LEVEL_LABELS = ["柔和", "标准", "积极"]
 
@@ -106,6 +107,24 @@ def set_tlssc_enabled(enabled: bool, path: str = TLSSC_FLAG_PATH) -> None:
 
 def get_coexist_enabled(path: str = COEXIST_FLAG_PATH) -> bool:
   return os.path.exists(path)
+
+
+def get_e2e_set_speed_enabled(path: str = E2E_SET_SPEED_FLAG_PATH) -> bool:
+  try:
+    with open(path, "r", encoding="utf-8") as f:
+      return f.read().strip().lower() in ("1", "true", "on", "yes")
+  except OSError:
+    return False
+
+
+def set_e2e_set_speed_enabled(enabled: bool, path: str = E2E_SET_SPEED_FLAG_PATH) -> None:
+  tmp = f"{path}.tmp"
+  try:
+    with open(tmp, "w", encoding="utf-8") as f:
+      f.write("1" if enabled else "0")
+    os.replace(tmp, path)
+  except OSError:
+    pass
 
 
 def set_coexist_enabled(enabled: bool, path: str = COEXIST_FLAG_PATH) -> None:

@@ -17,6 +17,8 @@ from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
+from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.approach import approach_accel
+from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.controller import E2ESetSpeedController
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
@@ -57,6 +59,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.fcw = False
     self.dt = dt
     self.accel_boost = AccelBoost()
+    self.e2e_set_speed = E2ESetSpeedController(dt=self.dt)
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a
@@ -134,7 +137,14 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.a_cruise = get_cruise_accel(v_cruise, v_ego, self.a_cruise, self.dt)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
-    output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, output_a_target_mpc, self.a_cruise)
+    steer_lat_accel = sm['controlsState'].curvature * v_ego ** 2
+    a_chill = min(output_a_target_mpc, self.a_cruise,
+                  approach_accel(v_ego, self.output_v_target, sm['selfdriveState'].personality.raw))
+    output_a_target_e2e = self.e2e_set_speed.update(sm, output_a_target_e2e, a_chill,
+                                                    self.CP.openpilotLongitudinalControl,
+                                                    reset_state, steer_lat_accel)
+    if not self.e2e_set_speed.enabled:
+      output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, output_a_target_mpc, self.a_cruise)
 
     # Smooth Tesla-EAP-style coasting (Scheme B): after releasing the accelerator above the
     # unchanged cruise set speed, coast gently back to it. Exit on gas again, brake, disengage,
