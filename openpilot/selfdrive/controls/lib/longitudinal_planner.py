@@ -139,7 +139,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
 
     steer_lat_accel = sm['controlsState'].curvature * v_ego ** 2
     a_chill = min(output_a_target_mpc, self.a_cruise,
-                  approach_accel(v_ego, self.output_v_target, sm['selfdriveState'].personality.raw))
+                  approach_accel(v_ego, self.output_v_target, sm['selfdriveState'].personality))
     output_a_target_e2e = self.e2e_set_speed.update(sm, output_a_target_e2e, a_chill,
                                                     self.CP.openpilotLongitudinalControl,
                                                     reset_state, steer_lat_accel)
