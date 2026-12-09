@@ -3267,3 +3267,53 @@ msgid ""
 msgstr ""
 "sunnypilot不会接管油门和刹车的控制权。 "
 "系统将使用丰田原厂的纵向控制功能。"
+
+#: system/ui/widgets/network.py
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Following Distance"
+msgstr ""
+msgid "Forget"
+msgstr "忘记"
+
+#: system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
+msgid "If sponsorship status was not updated, please contact a moderator on the community forum at https://community.sunnypilot.ai"
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Initial Max Speed"
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/developer.py
+msgid "openpilot Longitudinal Control (Alpha)"
+msgstr "openpilot 纵向控制（Alpha）"
+#: openpilot/selfdrive/ui/onroad/alert_renderer.py
+msgid "openpilot Unavailable"
+msgstr "openpilot 无法使用"
+#: openpilot/selfdrive/ui/layouts/settings/device.py
+msgid "openpilot requires the device to be mounted within 4° left or right and within 5° up or 9° down."
+msgstr "openpilot 要求设备安装在左右 4°、上 5° 或下 9° 以内。"
+
+msgid "Bluetooth"
+msgstr "蓝牙"
+
+msgid "Nearby BLE devices"
+msgstr "附近的 BLE 设备"
+
+msgid "Bluetooth Address"
+msgstr "蓝牙地址"
+
+msgid "No Bluetooth adapter found"
+msgstr "未检测到蓝牙控制器"
+
+msgid "No devices found"
+msgstr "未发现设备"
+
+msgid "Bluetooth operation failed. Please try again."
+msgstr "蓝牙操作失败，请重试。"
+
+msgid "Connect"
+msgstr "连接"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Stop"
+msgstr "停止"
