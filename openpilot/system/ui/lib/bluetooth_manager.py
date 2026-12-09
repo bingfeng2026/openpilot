@@ -38,8 +38,16 @@ class BluetoothManager:
     return open_dbus_connection(bus="SYSTEM")
 
   def refresh(self) -> BluetoothState:
-    objects = self._bus.send_and_get_reply(new_method_call(
-      DBusAddress("/", bus_name=BLUEZ, interface="org.freedesktop.DBus.ObjectManager"), "GetManagedObjects"), timeout=10).body[0]
+    body = self._bus.send_and_get_reply(new_method_call(
+      DBusAddress("/", bus_name=BLUEZ, interface="org.freedesktop.DBus.ObjectManager"), "GetManagedObjects"), timeout=10).body
+    # jeepney returns the D-Bus error text as a plain string when org.bluez is not
+    # provided by any service, so treat anything that is not the object dict as
+    # "no adapter" instead of crashing the caller.
+    if not body or not isinstance(body[0], dict):
+      self._adapter_path = ""
+      self._scanning = False
+      return BluetoothState()
+    objects = body[0]
     adapters = sorted(path for path, interfaces in objects.items() if ADAPTER in interfaces)
     if not adapters:
       self._adapter_path = ""
@@ -47,7 +55,7 @@ class BluetoothManager:
       return BluetoothState()
     self._adapter_path = adapters[0]
     props = objects[self._adapter_path][ADAPTER]
-    powered = props["Powered"][1]
+    powered = bool(props.get("Powered", ("b", False))[1])
     if not powered:
       self._scanning = False
     devices = []
@@ -55,12 +63,14 @@ class BluetoothManager:
       if DEVICE not in interfaces:
         continue
       device = interfaces[DEVICE]
-      if device["Adapter"][1] != self._adapter_path:
+      if device.get("Adapter", ("o", ""))[1] != self._adapter_path:
         continue
-      devices.append(BluetoothDevice(path, device["Alias"][1], device["Address"][1], device["Connected"][1],
+      name = device.get("Alias", ("s", ""))[1] or device.get("Name", ("s", ""))[1]
+      devices.append(BluetoothDevice(path, name, device.get("Address", ("s", ""))[1],
+                                     bool(device.get("Connected", ("b", False))[1]),
                                      device.get("RSSI", ("n", None))[1]))
     devices.sort(key=lambda device: (not device.connected, device.name.casefold(), device.address))
-    return BluetoothState(True, powered, props["Address"][1], self._scanning, tuple(devices))
+    return BluetoothState(True, powered, str(props.get("Address", ("s", ""))[1]), self._scanning, tuple(devices))
 
   def set_power(self, powered: bool) -> BluetoothState:
     if not powered and self._scanning:
