@@ -565,5 +565,6 @@ class AltitudeElement(GpsInfoElement):
       else:
         gps_accuracy = 1.0  # Simulate valid for legacy check
 
-    value = f"{altitude:.1f}" if gps_accuracy != 0.0 else "-"
-    return UiElement(value, "ALT.", self.unit, rl.WHITE)
+    if gps_accuracy != 0.0:
+      return UiElement(f"{altitude:.1f}", "ALT.", self.unit, rl.WHITE)
+    return UiElement("-", "ALT.", "", rl.WHITE)
