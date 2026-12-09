@@ -6,6 +6,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.params import Params
 from openpilot.common.realtime import Priority, config_realtime_process
 from openpilot.sunnypilot.selfdrive.traffic_control import TRAFFIC_SIGNAL_CONTROL_PARAM
+from openpilot.selfdrive.controls.lib.tesla_custom_config import TLSSC_BRAKE_PROFILES, load_config as load_custom_config
 from openpilot.sunnypilot.selfdrive.traffic_control.controller import TrafficControlConfig, TrafficControlMode
 from openpilot.sunnypilot.selfdrive.traffic_control.radar_state import (
   TrafficRadarGoPolicy,
@@ -25,12 +26,16 @@ def read_source_config(params: Params) -> tuple[TrafficControlConfig, TrafficRad
   except (TypeError, ValueError):
     max_control_speed = 60.0 / 3.6
   control_enabled = params.get_bool(TRAFFIC_SIGNAL_CONTROL_PARAM)
+  brake = TLSSC_BRAKE_PROFILES[load_custom_config()["brake_level"]]
   config = TrafficControlConfig(
     # Disabled clears controller evidence instead of running counterfactual
     # Observe sessions. Raw Tesla CAN diagnostics are produced independently.
     mode=TrafficControlMode.stopGo if control_enabled else TrafficControlMode.off,
     default_stop_reference=reference,
     max_control_speed=max_control_speed,
+    comfort_brake=max(0.8, abs(brake["a_min"])),
+    max_control_distance=brake["max_dist"],
+    yellow_stop_decel=max(1.0, abs(brake["a_onset"]) + 0.4),
   )
   go_policy = TrafficRadarGoPolicy.active if control_enabled else TrafficRadarGoPolicy.passive
   return config, go_policy
