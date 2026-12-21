@@ -31,10 +31,10 @@ def run(output):
     directory = Path(temp)
     model = directory / "model"
     for physical, profile, version, manifest in [
-      ("tici", "standard", "20.1", C3),
-      ("tizi", "standard", "20.1", "openpilot/common/hardware/comma/agnos.json"),
-      ("mici", "standard", "20.1", "openpilot/common/hardware/comma/agnos.json"),
-      ("tici", "c3xl", "20.1", "openpilot/common/hardware/comma/agnos-c3xl.json"),
+      ("tici", "standard", "20.8-sunnypilot.1", C3),
+      ("tizi", "standard", "20.8-sunnypilot.1", "openpilot/common/hardware/comma/agnos.json"),
+      ("mici", "standard", "20.8-sunnypilot.1", "openpilot/common/hardware/comma/agnos.json"),
+      ("tici", "c3xl", "20.8-sunnypilot.1", "openpilot/common/hardware/comma/agnos-c3xl.json"),
     ]:
       model.write_bytes(f"comma {physical}".encode() + b"\0")
       env = os.environ | {"SUNNYPILOT_HARDWARE_PROFILE": profile, "SUNNYPILOT_HARDWARE_MODEL_FILE": str(model), "AGNOS_VERSION": ""}
@@ -51,8 +51,8 @@ def run(output):
         assert all(by_name[n]["hash_raw"] == digest and by_name[n]["hash"] == digest for n, digest in EXPECTED.items())
         stock = json.loads((ROOT / "openpilot/common/hardware/comma/agnos.json").read_text())
         assert by_name["system"] == next(p for p in stock if p["name"] == "system")
-        assert by_name["system"]["hash_raw"] == "7300706856a09243c7667add29e88904b09b6d989a4159b766e16ef2ee3c81dd"
-        cases.append({"scenario": "mr_one_four_images_stock_20_1_system", "passed": True})
+        assert by_name["system"]["hash_raw"] == "035b1f5a8fe1c41a0c4eecaaa06b8f0c131618620c65babe250af04aabf4f011"
+        cases.append({"scenario": "mr_one_four_images_stock_20_8_system", "passed": True})
         for name in EXPECTED:
           for change in ("hash", "missing", "full_check", "has_ab"):
             altered = copy.deepcopy(parts)
@@ -97,12 +97,12 @@ def run(output):
         cases.append({"scenario": "actual_updater_uses_guarded_c3_manifest", "passed": True, "boundary": flashed})
         with (
           patch.object(updated, "OVERLAY_MERGED", str(staged)),
-          patch.object(updated.HARDWARE, "get_os_version", return_value="20.1"),
+          patch.object(updated.HARDWARE, "get_os_version", return_value="20.8-sunnypilot.1"),
           patch.object(agnos, "flash_agnos_update") as flash,
         ):
           updated.handle_agnos_update()
           flash.assert_not_called()
-        cases.append({"scenario": "installed_20_1_never_flashes_os", "passed": True})
+        cases.append({"scenario": "installed_20_8_never_flashes_os", "passed": True})
       except (FileNotFoundError, AssertionError) as error:
         cases.append({"scenario": "c3_manifest_closure", "passed": False, "error": str(error)})
   result = {

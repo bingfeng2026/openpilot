@@ -39,22 +39,22 @@ def test_standard_profile_does_not_apply_c3xl_allowlist() -> None:
   validate_agnos_manifest(manifest, HardwareProfile.STANDARD)
 
 
-def test_standard_manifest_is_official_agnos_20_1() -> None:
+def test_standard_manifest_is_official_agnos_20_8() -> None:
   partitions = {partition["name"]: partition for partition in read_manifest(STANDARD_MANIFEST)}
-  assert set(partitions) == {"boot", "system"}
-  assert partitions["boot"]["hash"] == "f7877111200ac7cbe93d53da2b8ef2f3611aea935e181fbf6ee5268df3f7f0cd"
-  assert partitions["system"]["hash_raw"] == "7300706856a09243c7667add29e88904b09b6d989a4159b766e16ef2ee3c81dd"
+  assert set(partitions) == {"xbl", "xbl_config", "abl", "aop", "devcfg", "boot", "system"}
+  assert partitions["boot"]["hash"] == "ed2103b051c8e26ad85f8ab0547a480e5bdf77020f75331924b2fbbbd19b7d5e"
+  assert partitions["system"]["hash_raw"] == "035b1f5a8fe1c41a0c4eecaaa06b8f0c131618620c65babe250af04aabf4f011"
 
 
-def test_c3xl_manifest_uses_official_20_1_system_with_validated_boot_chain() -> None:
+def test_c3xl_manifest_uses_official_20_8_system_with_validated_boot_chain() -> None:
   partitions = {partition["name"]: partition for partition in read_manifest(C3XL_MANIFEST)}
   assert partitions["boot"]["hash"] == "08a5e265076d5812bfb260fef02d0695aadb117bd4f74258497aab9fd80ea012"
-  assert partitions["system"]["hash_raw"] == "7300706856a09243c7667add29e88904b09b6d989a4159b766e16ef2ee3c81dd"
+  assert partitions["system"]["hash_raw"] == "035b1f5a8fe1c41a0c4eecaaa06b8f0c131618620c65babe250af04aabf4f011"
 
 
 @pytest.mark.parametrize("profile,version,manifest", [
-  ("standard", "20.1", "openpilot/common/hardware/comma/agnos.json"),
-  ("c3xl", "20.1", "openpilot/common/hardware/comma/agnos-c3xl.json"),
+  ("standard", "20.8-sunnypilot.1", "openpilot/common/hardware/comma/agnos.json"),
+  ("c3xl", "20.8-sunnypilot.1", "openpilot/common/hardware/comma/agnos-c3xl.json"),
 ])
 def test_launch_environment_selects_profile_specific_agnos(profile: str, version: str, manifest: str) -> None:
   env = os.environ.copy()
@@ -75,7 +75,7 @@ def test_updater_reads_real_shell_configuration_and_skips_installed_os(monkeypat
   from openpilot.common.hardware.comma import agnos
   monkeypatch.setenv('SUNNYPILOT_HARDWARE_PROFILE', 'c3xl')
   monkeypatch.setattr(updated, 'OVERLAY_MERGED', str(REPO_ROOT))
-  monkeypatch.setattr(updated.HARDWARE, 'get_os_version', lambda: '20.1')
+  monkeypatch.setattr(updated.HARDWARE, 'get_os_version', lambda: '20.8-sunnypilot.1')
   monkeypatch.setattr(agnos, 'flash_agnos_update', lambda *a: pytest.fail('Must not flash an already installed OS'))
   updated.handle_agnos_update()
 
