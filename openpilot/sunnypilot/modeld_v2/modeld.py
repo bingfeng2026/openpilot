@@ -11,7 +11,7 @@ from functools import partial
 import gc
 import os
 os.environ['GMMU'] = '0'
-from tinygrad.device import Device
+from tinygrad.device import Buffer, Device
 import numpy as np
 import threading
 import time
@@ -153,8 +153,13 @@ class ModelState(ModelStateBase):
     for name, queue in self.adapter.input_queues.items():
       if 'desire' in name and queue.shape[-1] == self.constants.DESIRE_LEN:
         # written through the host mapping: a tensor op here compiles a kernel mid-drive, ~0.5 s on the first turn
-        history = np.frombuffer(queue.uop.buffer.as_memoryview(allow_zero_copy=True), dtype=queue.dtype.fmt).reshape(queue.shape)
+        buf = queue.uop.buffer
+        mapped = buf._host_mv() is not None
+        data = buf.as_memoryview(allow_zero_copy=True)
+        history = np.frombuffer(data, dtype=queue.dtype.fmt).reshape(queue.shape)
         history[..., [log.Desire.turnLeft, log.Desire.turnRight]] = 0
+        if not mapped:
+          buf.copy_from(Buffer("NPY", buf.nbytes, opaque=data))
 
   @property
   def mlsim(self) -> bool:
