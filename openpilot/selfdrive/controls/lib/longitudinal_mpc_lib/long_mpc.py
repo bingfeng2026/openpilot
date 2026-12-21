@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+import sys
 import time
 import numpy as np
 from openpilot.cereal import log
@@ -206,7 +207,8 @@ def gen_long_ocp():
   ocp.solver_options.hessian_approx = 'GAUSS_NEWTON'
   ocp.solver_options.integrator_type = 'ERK'
   ocp.solver_options.nlp_solver_type = ACADOS_SOLVER_TYPE
-  ocp.solver_options.qp_solver_cond_N = 1
+  # Full condensing returns HPIPM status 3 even on a clear road on Darwin arm64.
+  ocp.solver_options.qp_solver_cond_N = N if sys.platform == "darwin" and os.uname().machine == "arm64" else 1
 
   # More iterations take too much time and less lead to inaccurate convergence in
   # some situations. Ideally we would run just 1 iteration to ensure fixed runtime.
