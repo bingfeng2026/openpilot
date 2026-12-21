@@ -76,6 +76,7 @@ def planner(request):
   result.output_a_target = 0.5
   result.output_should_stop = False
   result.allow_throttle = True
+  result.accel_boost = ns(total_boost=0.0)
   result.fcw = False
   result.source = "cruise"
   result.events_sp = EventsSP()
