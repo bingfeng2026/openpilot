@@ -9,7 +9,6 @@ import asyncio
 import json
 import os
 from pathlib import Path
-import shutil
 import re
 import threading
 import time
@@ -447,7 +446,7 @@ class ModelManagerSP:
         validate_active_bundles(self.params, self.source_models)
         self.active_bundle = get_active_bundle(self.params, chestnut=self.chestnut_present)
 
-        if get_selected_bundle(self.params, "chestnut") is not None and self.params.get(ACTIVE_BUNDLE_KEYS["qcom"]) is None:
+        if get_selected_bundle(self.params, "chestnut") is not None and get_selected_bundle(self.params, "qcom") is None:
           if self.params.get("ModelManager_DownloadRef") is None:
             from openpilot.sunnypilot.models.model_name import DEFAULT_MODEL_REF
             self.params.put("ModelManager_DownloadRef", DEFAULT_MODEL_REF)
@@ -474,15 +473,13 @@ class ModelManagerSP:
           if model.artifact.fileName:
             active_files.append(model.artifact.fileName)
 
-    # Legacy root files belong to the previous runtime and remain available for rollback.
     model_dir = Paths.model_root()
-    active_directories = {Path(name).parts[0] for name in active_files}
     try:
       for filename in os.listdir(model_dir):
-        path = Path(model_dir) / filename
-        if (len(filename) == 64 and all(c in "0123456789abcdef" for c in filename) and
-            filename not in active_directories and path.is_dir() and not path.is_symlink()):
-          shutil.rmtree(path)
+        if filename not in active_files:
+          file_path = os.path.join(model_dir, filename)
+          if os.path.isfile(file_path):
+            os.remove(file_path)
       cloudlog.info("Model cache cleared, keeping active model files")
     except Exception as e:
       cloudlog.exception(f"Error clearing model cache: {str(e)}")

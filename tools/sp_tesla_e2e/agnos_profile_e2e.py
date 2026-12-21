@@ -31,8 +31,12 @@ def run(output):
 
   with tempfile.TemporaryDirectory() as temp:
     directory = Path(temp)
+    # "standard" cases mean stock tizi/mici; pin the devicetree so a real C3 (tici) host does not select agnos-c3.json
+    model = directory / 'model'
+    model.write_bytes(b'comma tizi\0')
+    os.environ['SUNNYPILOT_HARDWARE_MODEL_FILE'] = str(model)
     for value, expected in (('standard', '20.1'), ('c3xl', '20.1')):
-      for inherited in ('', '19.7', '20.1') if value == 'c3xl' else ('', '20.1'):
+      for inherited in ('', '19.7', '19.9') if value == 'c3xl' else ('', '20.1'):
         def selected(v=value, e=expected, i=inherited):
           env = {**os.environ, 'SUNNYPILOT_HARDWARE_PROFILE': v, 'AGNOS_VERSION': i}
           result = shell(ROOT, env)
@@ -81,9 +85,9 @@ def run(output):
         parts = agnos.load_agnos_manifest(str(ROOT / 'openpilot/common/hardware/comma/agnos-c3xl.json'))
       stock = json.loads((ROOT / 'openpilot/common/hardware/comma/agnos.json').read_text())
       system = next(p for p in parts if p['name'] == 'system')
-      assert system == next(p for p in stock if p['name'] == 'system'), 'C3XL must use the same official 20.1 system'
+      assert system == next(p for p in stock if p['name'] == 'system'), 'C3XL must use the same official 19.9 system'
       return {'system_sha256': system['hash_raw'], 'boot_chain_guard_passed': True}
-    check('c3xl_official_20_1_system_with_guarded_boot_chain', c3xl_system)
+    check('c3xl_official_19_9_system_with_guarded_boot_chain', c3xl_system)
 
     try:
       from openpilot.system.updated import updated

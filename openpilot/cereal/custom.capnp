@@ -559,6 +559,13 @@ struct ModelDataV2SP @0xa1680744031fdb2d {
   laneTurnDirection @0 :TurnDirection;
   leftLaneChangeEdgeBlock @1 :Bool;
   rightLaneChangeEdgeBlock @2 :Bool;
+  blendfulCurvature @3 :Float32;
+  blendfulTrust @4 :Float32;
+  modelCurvature @5 :Float32;
+  blendfulGoingAround @6 :Bool;
+  blendfulLeftProb @7 :Float32;
+  blendfulRightProb @8 :Float32;
+  blendfulLaneWidth @9 :Float32;
 
   enum TurnDirection {
     none @0;
@@ -606,7 +613,19 @@ struct TrafficRadarState @0xcb9fd56c7057593a {
   stopSafetyAllowed @32 :Bool;  # All STOP gates except raw CAN freshness.
 }
 
-struct BleTurnIntent @0xc2243c65e0340384 {
+struct GpsLocationSP @0xc2243c65e0340384 {
+  latitude @0 :Float64;
+  longitude @1 :Float64;
+  speed @2 :Float32;
+  bearingDeg @3 :Float32;
+  horizontalAccuracy @4 :Float32;  # m
+  bearingAccuracyDeg @5 :Float32;
+  hasFix @6 :Bool;
+  gpsOK @7 :Bool;  # a raw fix arrived in the last 2 s
+  fused @8 :Bool;  # false while passing the raw fix through
+}
+
+struct BleTurnIntent @0x9ccdc8676701b412 {
   receivedNanos @0 :UInt64;
   direction @1 :Direction;
   sourceAddress @2 :Text;
@@ -616,9 +635,6 @@ struct BleTurnIntent @0xc2243c65e0340384 {
     left @1;
     right @2;
   }
-}
-
-struct CustomReserved12 @0x9ccdc8676701b412 {
 }
 
 struct CustomReserved13 @0xcd96dafb67a082d0 {
