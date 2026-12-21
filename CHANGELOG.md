@@ -1,3 +1,10 @@
+sunnypilot Version 2026.003.000 (dev-sp, 2026-12-21)
+========================
+* Selected openpilot 1.0 updates with AGNOS 20.8-sunnypilot.1. C3 and C3XL retain their pinned boot images.
+* Model inference now separates recurrent inputs and outputs and clears turn history after a completed turn.
+* The official longitudinal planner uses model and radar lead predictions, curve speed adjustments and updated forced deceleration.
+* All three planners report both leads and debounce stop release while longitudinal control is active. Experimental and TN-NoDEC retain their Tesla solvers.
+
 sunnypilot Version 2026.002.000 (2026-06-28)
 ========================
 * What's Changed (sunnypilot/sunnypilot)

@@ -1,5 +1,6 @@
-Version 0.11.3 (2026-XX-XX)
+Version 1.0 (2026-12-15)
 ========================
+* dev-sp selectively integrates sunnypilot changes through fa0c401a4ce and retains its Tesla control backends.
 * Autospeed
   * On supported cars, openpilot will intelligently decide what speed to drive based on the scene, including:
     * stopping at red lights, and going at green lights
