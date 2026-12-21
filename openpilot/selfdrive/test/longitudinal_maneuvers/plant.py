@@ -98,7 +98,7 @@ class Plant:
     # TODO use real radard logic for this
     lead.aLeadTau = float(_LEAD_ACCEL_TAU)
     lead.present = status
-    lead.modelProb = float(prob_lead)
+    lead.modelProb = 0.0 if self.only_radar else float(prob_lead)
     lead.radar = True
     if not self.only_lead2:
       radar.radarState.leadOne = lead
@@ -109,6 +109,8 @@ class Plant:
     # does not predict slowdown
     position = log.XYZTData.new_message()
     position.x = [float(x) for x in (self.speed + 0.5) * np.array(ModelConstants.T_IDXS)]
+    for predicted_lead in model.modelV2.init('leadsV3', 2):
+      predicted_lead.a = [0.0] * len(ModelConstants.LEAD_T_IDXS)
     model.modelV2.position = position
     model.modelV2.action.desiredAcceleration = float(self.acceleration + 0.5)
     velocity = log.XYZTData.new_message()
@@ -133,6 +135,7 @@ class Plant:
           'controlsState': control.controlsState,
           'selfdriveState': ss.selfdriveState,
           'modelV2': model.modelV2,
+          'vehicleParameters': messaging.new_message('vehicleParameters').vehicleParameters,
           'carStateSP': car_state_sp.carStateSP,
           'liveMapDataSP': live_map_data_sp.liveMapDataSP,
           'gpsLocation': gps_data.gpsLocation}
