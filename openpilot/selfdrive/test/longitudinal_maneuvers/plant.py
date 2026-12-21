@@ -70,6 +70,7 @@ class Plant:
     live_map_data_sp = messaging.new_message('liveMapDataSP')
     gps_data = messaging.new_message('gpsLocation')
     car_control = messaging.new_message('carControl')
+    car_control.carControl.longActive = self.enabled
     a_lead = (v_lead - self.v_lead_prev)/self.ts
     self.v_lead_prev = v_lead
 

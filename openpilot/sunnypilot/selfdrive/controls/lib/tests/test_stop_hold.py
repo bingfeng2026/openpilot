@@ -12,15 +12,15 @@ class TestStopHold(OpenpilotTestCase):
   def test_short_release_held(self):
     hold = StopHold()
     for frames in range(1, RELEASE_DEBOUNCE_FRAMES):
-      assert hold.update(True)
-      assert all(hold.update(False) for _ in range(frames))
+      assert hold.update(True, active=True)
+      assert all(hold.update(False, active=True) for _ in range(frames))
 
   def test_release_after_debounce(self):
     hold = StopHold()
-    hold.update(True)
-    out = [hold.update(False) for _ in range(RELEASE_DEBOUNCE_FRAMES + 2)]
+    hold.update(True, active=True)
+    out = [hold.update(False, active=True) for _ in range(RELEASE_DEBOUNCE_FRAMES + 2)]
     assert all(out[:RELEASE_DEBOUNCE_FRAMES - 1]) and not any(out[RELEASE_DEBOUNCE_FRAMES - 1:])
 
   def test_no_stop_not_raised(self):
     hold = StopHold()
-    assert not any(hold.update(False) for _ in range(3))
+    assert not any(hold.update(False, active=True) for _ in range(3))

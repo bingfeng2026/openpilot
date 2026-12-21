@@ -142,7 +142,7 @@ class LegacyLongitudinalPlanner(LongitudinalPlannerSP):
         output_a_target = output_a_target_e2e
         self.mpc.source = LongitudinalPlanSource.e2e
 
-    self.output_should_stop = self.stop_hold.update(self._final_should_stop(self.output_should_stop))
+    self.output_should_stop = self.stop_hold.update(self._final_should_stop(self.output_should_stop), active=sm['carControl'].longActive)
     for index in range(2):
       accel_clip[index] = np.clip(
         accel_clip[index], self.prev_accel_clip[index] - 0.05, self.prev_accel_clip[index] + 0.05,

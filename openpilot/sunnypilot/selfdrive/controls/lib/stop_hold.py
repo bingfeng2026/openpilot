@@ -14,7 +14,12 @@ class StopHold:
     self.should_stop = False
     self.release_frames = 0
 
-  def update(self, should_stop: bool) -> bool:
+  def update(self, should_stop: bool, active: bool) -> bool:
+    if not active:
+      self.should_stop = False
+      self.release_frames = 0
+      return should_stop
+
     self.release_frames = 0 if should_stop else self.release_frames + 1
     self.should_stop = should_stop or (self.should_stop and self.release_frames < RELEASE_DEBOUNCE_FRAMES)
     return self.should_stop
