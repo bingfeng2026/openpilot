@@ -172,8 +172,10 @@ def manager_thread() -> None:
     # A successful parked F3 recovery deliberately leaves the rail powered so
     # the retrained link is ready for the next drive. Consume each recovery
     # event once and hold power offroad until the next onroad transition.
+    chestnut_present = sm['deviceState'].chestnutPresent
     recovery_status, recovery_ts = _read_chestnut_recovery_status()
-    if not started and recovery_status == "recovered" and recovery_ts > 0.0 and recovery_ts != chestnut_recovery_ts:
+    if (chestnut_present and not started and recovery_status == "recovered" and
+        recovery_ts > 0.0 and recovery_ts != chestnut_recovery_ts):
       chestnut_recovery_ts = recovery_ts
       chestnut_recovery_hold = True
       chestnut_powered = True
@@ -185,7 +187,6 @@ def manager_thread() -> None:
     # them powered only while the vehicle is started, and track power against
     # `started` so ensure_running() cannot restart modeld against a rail that
     # was cut during the ignition->offroad lag.
-    chestnut_present = sm['deviceState'].chestnutPresent
     if not chestnut_present:
       chestnut_powered = None
       chestnut_recovery_hold = False
