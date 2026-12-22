@@ -11,6 +11,11 @@ from functools import partial
 import gc
 import os
 os.environ['GMMU'] = '0'
+# Bound the chestnut GPU's SMU power draw and clock policy so the first big
+# model warmup does not brown out the portable dock.  Keep these overridable
+# from the service environment, as in the legacy modeld entry point.
+os.environ.setdefault('AM_POWER_LIMIT', '100')
+os.environ.setdefault('AM_PERF_LEVEL', 'auto')
 from tinygrad.device import Device
 import numpy as np
 import threading
