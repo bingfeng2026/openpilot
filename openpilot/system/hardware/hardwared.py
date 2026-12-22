@@ -29,7 +29,7 @@ from openpilot.system.hardware.power_monitoring import PowerMonitoring
 from openpilot.system.hardware.fan_controller import FanController
 from openpilot.system.hardware.chestnut.monitoring import chestnut_state_thread
 from openpilot.system.hardware.chestnut.status import ChestnutStatus
-from openpilot.system.hardware.chestnut.ejector import ChestnutEjector
+from openpilot.system.hardware.chestnut.ejector import ChestnutEjector, ChestnutRecovery
 from openpilot.common.version import terms_version, training_version, get_build_metadata, terms_version_sp
 
 ThermalStatus = log.DeviceState.ThermalStatus
@@ -253,6 +253,7 @@ def hardware_thread(end_event, hw_queue) -> None:
   chestnut = Chestnut()
   chestnut_status = ChestnutStatus()
   chestnut_ejector = ChestnutEjector(params)
+  chestnut_recovery = ChestnutRecovery(params)
   branch = get_short_branch()
 
   build_metadata = get_build_metadata()
@@ -332,6 +333,8 @@ def hardware_thread(end_event, hw_queue) -> None:
     # Automatic offroad rail management lives in manager.py. Keep this path for
     # the explicit UsbGpuEjectRequest maintenance request only.
     chestnut_ejector.update(started_ts is None, last_hw_state.usb_state)
+    chestnut_recovery.update(started_ts is None, last_hw_state.usb_state,
+                             ejector_busy=(chestnut_ejector.thread is not None and chestnut_ejector.thread.is_alive()))
     # this subset is only used for offroad
     temp_sources = [
       msg.deviceState.memoryTempC,

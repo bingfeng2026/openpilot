@@ -130,7 +130,10 @@ def set_pcie_power(enabled: bool) -> bool:
     # longer window because the device may stop answering once the rail drops.
     for _ in range(20 if enabled else 4):
       buf = (ctypes.c_ubyte * 1)()
-      fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0xC0, 0xE4, 0xB450, 0, 1, 1000, ctypes.cast(buf, ctypes.c_void_p)))
+      count = fcntl.ioctl(fd, USBDEVFS_CONTROL,
+                          Ctrl(0xC0, 0xE4, 0xB450, 0, 1, 1000, ctypes.cast(buf, ctypes.c_void_p)))
+      if count != 1:
+        return False
       if enabled:
         if buf[0] == 0x78:  # LTSSM L0
           return True
@@ -148,6 +151,49 @@ def set_pcie_power(enabled: bool) -> bool:
 def link_up() -> bool:
   # asm enumerates on USB-C alone, gpu is only usable once pcie link is up
   return set_pcie_power(True)
+
+
+def soft_reset_to_usb3(timeout: float = 6.0) -> bool:
+  """Reset an ASM2464PD stuck in USB2 fallback (speed < 5000 Mbps) back into USB3 SuperSpeed.
+
+  When the eGPU powers on before comma finishes booting xHCI Bus 4, the ASM2464PD
+  hits BUF_CFG_9300_SS_FAIL and permanently latches into USB2 fallback (REG_CPU_MODE=0,
+  REG_USB_PHY_CTRL_91C0=0x10). Writing REG_CPU_MODE=1, 0x91C0=0, and REG_CPU_RESET=1
+  restarts the 8051 CPU + USB re-enumeration (~0.32s) so it trains directly at 5000 Mbps.
+  """
+  try:
+    path, _, _ = find_chestnut(runtime=True)
+    if path is None:
+      return False
+    speed = int(Path(path, "speed").read_text().strip())
+    if speed >= 5000:
+      return True
+    fd = open_device(path)
+  except (OSError, ValueError, RuntimeError):
+    return False
+  try:
+    fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0x40, 0xE5, 0xCC30, 0x01, 0, 1000, None))
+    fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0x40, 0xE5, 0x91C0, 0x00, 0, 1000, None))
+    try:
+      fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0x40, 0xE5, 0xCC31, 0x01, 0, 1000, None))
+    except OSError:
+      # Expected: CPU reset immediately drops the USB2 control pipe.
+      pass
+  except OSError:
+    return False
+  finally:
+    os.close(fd)
+
+  deadline = time.monotonic() + timeout
+  while time.monotonic() < deadline:
+    time.sleep(0.25)
+    try:
+      p, _, _ = find_chestnut(runtime=True)
+      if p is not None and int(Path(p, "speed").read_text().strip()) >= 5000:
+        return True
+    except (OSError, ValueError, RuntimeError):
+      pass
+  return False
 
 
 def claim_interface(path, setup=False):
