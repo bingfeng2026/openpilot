@@ -7,6 +7,7 @@ sunnypilot Version 2026.002.000 (2026-12-21)
   * 同步onemiless的更新，使用Tesla的数据自动调整限速-测试
   * sp master 同步至20261221更新
   * 抄了DP代码进行汉化，onroad界面提醒可能局部还会有“ ? ”
+  * 调整onroad右侧增加置信球显示
   * 调整onroad底部显示数据，Home页增加 行驶/设置 模式按钮
   * 连接wifi时显示ipv4地址
 

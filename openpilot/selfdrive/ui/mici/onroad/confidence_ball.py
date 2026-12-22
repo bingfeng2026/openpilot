@@ -53,9 +53,6 @@ class ConfidenceBall(Widget, ConfidenceBallSP):
 
   def _render(self, _):
     alpha = self._alpha_filter.update(0.0 if self._hidden else 1.0)
-    if alpha < 1e-2:
-      return
-
     if gui_app.big_ui():
       # Tici/Tizi: triple the Mici radius; keep the ball on the right and map
       # confidence to the middle half of the screen.
@@ -71,16 +68,25 @@ class ConfidenceBall(Widget, ConfidenceBallSP):
       dot_height += self._rect.y
 
     dot_x = self._rect.x + self._rect.width - margin - status_dot_radius
+    if gui_app.big_ui():
+      # Persistent rounded-rectangle track behind the confidence ball.
+      track_radius = status_dot_radius + 1
+      track_rect = rl.Rectangle(dot_x - track_radius, top - track_radius,
+                                track_radius * 2, bottom - top + track_radius * 2)
+      rl.draw_rectangle_rounded(track_rect, 1.0, 16, rl.Color(255, 255, 255, round(255 * 0.25)))
+
+    if alpha < 1e-2:
+      return
 
     # confidence zones while engaged, top and bottom gradient colors
     if self._confidence_filter.x > 0.5:
-      engaged = (rl.Color(0, 255, 204, 255), rl.Color(0, 255, 38, 255))
+      engaged = (rl.Color(0, 255, 204, 200), rl.Color(0, 255, 0, 200))
     elif self._confidence_filter.x > 0.2:
-      engaged = (rl.Color(255, 200, 0, 255), rl.Color(255, 115, 0, 255))
+      engaged = (rl.Color(255, 200, 0, 200), rl.Color(255, 115, 0, 200))
     else:
-      engaged = (rl.Color(255, 0, 21, 255), rl.Color(255, 0, 89, 255))
-    override = (rl.Color(255, 255, 255, 255), rl.Color(82, 82, 82, 255))
-    disengaged = (rl.Color(102, 102, 102, 255), rl.Color(26, 26, 26, 255))
+      engaged = (rl.Color(255, 0, 21, 200), rl.Color(255, 0, 89, 200))
+    override = (rl.Color(255, 255, 255, 200), rl.Color(82, 82, 82, 200))
+    disengaged = (rl.Color(102, 102, 102, 200), rl.Color(26, 26, 26, 200))
     top_dot_color, bottom_dot_color = (self._status.color({UIStatus.ENGAGED: e, UIStatus.OVERRIDE: o, UIStatus.DISENGAGED: d,
                                                            **self.MADS_DOT_COLORS})
                                        for e, o, d in zip(engaged, override, disengaged, strict=True))
