@@ -13,7 +13,8 @@ from openpilot.selfdrive.ui.sunnypilot.onroad.developer_ui.elements import (
   DesiredLateralAccelElement, ActualLateralAccelElement, DesiredSteeringAngleElement,
   AEgoElement, LeadSpeedElement, FrictionCoefficientElement, LatAccelFactorElement,
   SteeringTorqueEpsElement, BearingDegElement, AltitudeElement, DesiredSteeringPIDElement,
-  StorageElement, MemoryUsageElement, CpuTempMaxElement, EgpuElement
+  StorageElement, MemoryUsageElement, CpuTempMaxElement, EgpuElement,
+  MemStorageElement, CpuSocElement, ModelStatsElement
 )
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -44,7 +45,7 @@ def draw_text_rotated(font: rl.Font, text: str, position: rl.Vector2, rotation: 
 
 def get_bottom_dev_ui_offset():
   if ui_state.developer_ui in (DeveloperUiState.BOTTOM, DeveloperUiState.BOTH):
-    return 60
+    return 90
   return 0
 
 
@@ -63,6 +64,9 @@ class DeveloperUiRenderer(Widget):
     self.dev_ui_mode = DeveloperUiState.OFF
 
     self.egpu_elem = EgpuElement()
+    self.mem_storage_elem = MemStorageElement()
+    self.cpu_soc_elem = CpuSocElement()
+    self.model_stats_elem = ModelStatsElement()
     self.rel_dist_elem = RelDistElement()
     self.rel_speed_elem = RelSpeedElement()
     self.steering_angle_elem = SteeringAngleElement()
@@ -154,65 +158,48 @@ class DeveloperUiRenderer(Widget):
 
   def _draw_bottom_dev_ui(self, rect: rl.Rectangle) -> None:
     sm = ui_state.sm
-    bar_height = 61
-    y = int(rect.y + rect.height - bar_height)
-
-    rl.draw_rectangle(int(rect.x), y, int(rect.width), bar_height,
-                      rl.Color(0, 0, 0, 100))
 
     elements = [
-      #self.a_ego_elem.update(sm, ui_state.is_metric),
-      #self.lead_speed_elem.update(sm, ui_state.is_metric),
-      #self.rel_dist_elem.update(sm, ui_state.is_metric),
+      # 4 groups: model+eGPU telemetry | RAM+disk | CPU temp+SoC load | GPS altitude
       self.egpu_elem.update(sm, ui_state.chestnut_state),
-      self.memory_elem.update(sm, ui_state.is_metric),
-      self.storage_elem.update(sm, ui_state.is_metric),
-      self.cpu_temp_max_elem.update(sm, ui_state.is_metric),
+      self.mem_storage_elem.update(sm, ui_state.is_metric),
+      self.cpu_soc_elem.update(sm, ui_state.is_metric),
+      self.altitude_elem.update(sm, ui_state.is_metric),
     ]
-
-    # Add torque-specific elements if using torque control
-    # if sm['controlsState'].lateralControlState.which() == 'torqueState':
-    #   override_active = ui_state.enforce_torque_control and ui_state.custom_torque_params and ui_state.torque_override_enabled
-    #   if sm.valid['lateralTorqueParameters'] or override_active:
-    #     elements.extend([
-    #       self.friction_elem.update(sm, ui_state.is_metric),
-    #       self.lat_accel_factor_elem.update(sm, ui_state.is_metric),
-    #     ])
-    # else:
-      # Non-torque: show steering torque and GPS data
-    #   elements.append(self.steering_torque_elem.update(sm, ui_state.is_metric))
-
-    #   if sm.valid['gpsLocationExternal'] or sm.valid['gpsLocation']:
-    #     elements.append(self.bearing_elem.update(sm, ui_state.is_metric))
-
-    # Add altitude if GPS available
-    # if sm.valid['gpsLocationExternal'] or sm.valid['gpsLocation']:
-    #   elements.append(self.altitude_elem.update(sm, ui_state.is_metric))
 
     if not elements:
       return
 
-    font_size = 38
-    element_widths = []
-    for element in elements:
-      element.measure(self._font_bold, font_size)
-      element_widths.append(element.total_width)
+    # single row at the requested 55 px (shrinks only if the content would overflow)
+    margin = 12
+    min_gap = 8
+    n = len(elements)
+    available = rect.width - 2 * margin - (n + 1) * min_gap
+    font_size = 55
+    widths = []
+    while font_size > 16:
+      widths = []
+      for element in elements:
+        element.measure(self._font_bold, font_size)
+        widths.append(element.total_width)
+      if sum(widths) <= available:
+        break
+      font_size -= 1
 
-    total_element_width = sum(element_widths)
-    num_gaps = len(elements) + 1
-    available_width = rect.width
-    gap_width = (available_width - total_element_width) / num_gaps
+    bar_height = int(font_size * 1.55)
+    y = int(rect.y + rect.height - bar_height)
+    rl.draw_rectangle(int(rect.x), y, int(rect.width), bar_height, rl.Color(0, 0, 0, 150))
 
-    center_y = y + bar_height // 2
-    current_x = rect.x + gap_width
-
+    total = sum(widths)
+    gap_width = max(min_gap, (rect.width - 2 * margin - total) / (n + 1))
+    center_y = y + bar_height / 2
+    current_x = rect.x + margin + gap_width
     for i, element in enumerate(elements):
-      element_center_x = int(current_x + element_widths[i] / 2)
-      self._draw_bottom_dev_ui_element(element_center_x, center_y, element)
-      current_x += element_widths[i] + gap_width
+      element_center_x = int(current_x + widths[i] / 2)
+      self._draw_bottom_dev_ui_element(element_center_x, center_y, element, font_size)
+      current_x += widths[i] + gap_width
 
-  def _draw_bottom_dev_ui_element(self, center_x: int, y: int, element: UiElement) -> None:
-    font_size = 38
+  def _draw_bottom_dev_ui_element(self, center_x: int, y: int, element: UiElement, font_size: int) -> None:
     start_x = center_x - element.total_width / 2
 
     rl.draw_text_ex(self._font_bold, element.label_text, rl.Vector2(start_x, y - font_size // 2), font_size, 0, rl.WHITE)
