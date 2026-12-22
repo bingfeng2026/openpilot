@@ -12,6 +12,7 @@ def _fake_ioctl(link_values):
     calls.append(ctrl)
     if ctrl.request_type == 0xC0:
       ctypes.cast(ctrl.data, ctypes.POINTER(ctypes.c_ubyte))[0] = next(values)
+    return 1
 
   return ioctl, calls
 
