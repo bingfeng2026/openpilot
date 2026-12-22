@@ -110,7 +110,7 @@ def set_usb_state(device_state, devices: list[dict]) -> None:
     entry.linkErrorCount = device["linkErrorCount"]
     entry.usb3Lane = device.get("usb3Lane", "unknown")
 
-    if is_chestnut_usb_id(entry.vendorId, entry.productId):
+    if is_chestnut_runtime_device(device):
       chestnut_present = True
 
   device_state.chestnutPresent = chestnut_present

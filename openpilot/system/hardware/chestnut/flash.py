@@ -126,14 +126,17 @@ def set_pcie_power(enabled: bool) -> bool:
     return False
   try:
     fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0x40, 0xF3, 1 if enabled else 0, 0, 0, 2000, None))
-    for _ in range(1 if enabled else 4):
+    # Power-on can take a moment to train the PCIe link; power-off gets a
+    # longer window because the device may stop answering once the rail drops.
+    for _ in range(20 if enabled else 4):
       buf = (ctypes.c_ubyte * 1)()
       fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0xC0, 0xE4, 0xB450, 0, 1, 1000, ctypes.cast(buf, ctypes.c_void_p)))
       if enabled:
-        return buf[0] == 0x78  # LTSSM L0
-      if buf[0] != 0x78:
+        if buf[0] == 0x78:  # LTSSM L0
+          return True
+      elif buf[0] != 0x78:
         return True  # link left L0: the rail is down
-      time.sleep(0.5)
+      time.sleep(0.1 if enabled else 0.5)
     return False
   except OSError:
     # A read that fails after F3=0 means the device already stopped responding.
