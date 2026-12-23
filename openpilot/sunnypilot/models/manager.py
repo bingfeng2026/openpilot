@@ -21,6 +21,7 @@ from openpilot.common.hardware.hw import Paths
 
 from openpilot.cereal import messaging, custom
 from openpilot.sunnypilot.models.fetcher import ModelFetcher
+from openpilot.sunnypilot.models.mirrors import candidate_download_urls, mark_preferred
 from openpilot.sunnypilot.models.helpers import (ACTIVE_BUNDLE_KEYS, get_active_bundle, get_selected_bundle,
                                                   resolve_bundle_by_ref, validate_active_bundles, verify_file)
 
@@ -344,12 +345,27 @@ class ModelManagerSP:
           return
 
       self._set_progress(artifact, status.downloading, 0)
-      await self._download_with_retries(url, full_path, artifact)
-      self._set_progress(artifact, status.verifying, 99)
-      if not await verify_file(full_path, expected_hash):
-        _remove_file(full_path)
-        _remove_download_state(full_path)
-        raise ValueError(f"Hash validation failed for {filename}")
+      last_error: Exception | None = None
+      for candidate_idx, candidate_url in candidate_download_urls(url):
+        try:
+          await self._download_with_retries(candidate_url, full_path, artifact)
+          self._set_progress(artifact, status.verifying, 99)
+          if not await verify_file(full_path, expected_hash):
+            _remove_file(full_path)
+            _remove_download_state(full_path)
+            raise ValueError(f"Hash validation failed for {filename}")
+          if candidate_idx != 0:
+            mark_preferred("hf", candidate_idx)
+            cloudlog.warning(f"Downloaded {filename} via mirror #{candidate_idx}")
+          break
+        except DownloadCancelled:
+          raise
+        except Exception as e:
+          last_error = e
+          cloudlog.warning(f"Model source #{candidate_idx} failed for {filename}: {type(e).__name__}: {e}")
+      else:
+        if last_error is not None:
+          raise last_error
 
       self._set_progress(artifact, status.downloaded, 100)
 
