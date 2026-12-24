@@ -5,14 +5,17 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 import raylib_nb as rl
+import os
 import time
 from dataclasses import dataclass
 
 from openpilot.cereal import log
+from openpilot.common.params import Params
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.sunnypilot.model_info import default_model_name
 from openpilot.sunnypilot.models.helpers import get_selected_bundle
+from openpilot.sunnypilot.selfdrive.car.tesla_car_elevation import read_tesla_car_elevation
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 
 
@@ -574,8 +577,14 @@ class BearingDegElement(GpsInfoElement):
 class AltitudeElement(GpsInfoElement):
   def __init__(self):
     self.unit = "m"
+    self._mem_params = Params("/dev/shm/params") if os.path.isdir("/dev/shm/params") else None
 
   def update(self, sm, is_metric: bool) -> UiElement:
+    if self._mem_params is not None:
+      car_altitude = read_tesla_car_elevation(self._mem_params, time.monotonic_ns())
+      if car_altitude is not None:
+        return UiElement(f"{car_altitude:.1f}", "\u6d77\u62d4", self.unit, rl.WHITE)
+
     gps_data, valid = self.get_gps_data(sm)
 
     gps_accuracy = 0.0

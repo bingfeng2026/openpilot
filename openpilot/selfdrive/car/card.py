@@ -25,6 +25,7 @@ from openpilot.selfdrive.car.helpers import convert_to_capnp
 from openpilot.sunnypilot.mads.helpers import set_alternative_experience, set_car_specific_params
 from openpilot.sunnypilot.selfdrive.car import interfaces as sunnypilot_interfaces
 from openpilot.sunnypilot.selfdrive.car.tesla_auto_speed_limit import TeslaAutoSpeedLimit
+from openpilot.sunnypilot.selfdrive.car.tesla_car_elevation import TeslaCarElevation
 from opendbc.sunnypilot.car.tesla.values import TeslaSafetyFlagsSP
 from openpilot.sunnypilot.selfdrive.traffic_control.tesla_observer import (
   TeslaTrafficControlObserver, publish_tesla_traffic_control,
@@ -129,6 +130,7 @@ class Car:
       self.RI = RI
 
     self.traffic_control_observer = TeslaTrafficControlObserver() if self.CP.brand == "tesla" else None
+    self.tesla_car_elevation = TeslaCarElevation() if self.CP.brand == "tesla" else None
     self.tesla_auto_speed_limit = TeslaAutoSpeedLimit(self.params) if (self.CP.brand == "tesla" and self.CP.openpilotLongitudinalControl and
                                                                        bool(self.CP_SP.safetyParam & TeslaSafetyFlagsSP.AUTO_SPEED_LIMIT)) else None
 
@@ -198,6 +200,8 @@ class Car:
 
     can_strs = messaging.drain_sock_raw(self.can_sock, wait_for_one=True)
     can_list = can_capnp_to_list(can_strs)
+    if self.tesla_car_elevation is not None:
+      self.tesla_car_elevation.observe(can_list)
     if self.tesla_auto_speed_limit is not None:
       self.tesla_auto_speed_limit.observe(can_list)
 
