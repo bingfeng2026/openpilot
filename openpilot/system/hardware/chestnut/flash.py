@@ -15,6 +15,8 @@ import time
 import zlib
 from pathlib import Path
 
+from openpilot.common.hardware.usb import is_chestnut_runtime_device
+
 VID_PIDS = (("add1", "0001"), ("3801", "0001"))
 ROM_VID_PIDS = (("174c", "2464"), ("174c", "2463"))
 ROM_PRODUCT = "USB 3.2 PCIe TinyEnclosure"
@@ -59,13 +61,20 @@ class RomFallback(Exception):
   pass
 
 
-def find_chestnut():
+def find_chestnut(runtime=False):
   found = []
   for d in glob.glob("/sys/bus/usb/devices/*"):
     try:
       vid_pid = (Path(d, "idVendor").read_text().strip(), Path(d, "idProduct").read_text().strip())
-      if vid_pid in VID_PIDS + ROM_VID_PIDS:
-        found.append((d, vid_pid, Path(d, "product").read_text().strip()))
+      product = Path(d, "product").read_text().strip()
+      if runtime:
+        device = {"vendorId": int(vid_pid[0], 16), "productId": int(vid_pid[1], 16),
+                  "product": product, "manufacturer": Path(d, "manufacturer").read_text().strip()}
+        if not is_chestnut_runtime_device(device):
+          continue
+      elif vid_pid not in VID_PIDS + ROM_VID_PIDS:
+        continue
+      found.append((d, vid_pid, product))
     except OSError:
       pass
   if len(found) > 1:
@@ -103,6 +112,42 @@ def unbind_drivers(path):
 def open_device(path):
   bus, dev = int(Path(path, "busnum").read_text()), int(Path(path, "devnum").read_text())
   return os.open(f"/dev/bus/usb/{bus:03d}/{dev:03d}", os.O_RDWR)
+
+
+def set_pcie_power(enabled: bool) -> bool:
+  # F3 is the volatile PCIe rail control: writing 0 powers the eGPU down
+  # without touching persistent state, so the next boot still enumerates.
+  try:
+    path, _, _ = find_chestnut(runtime=True)
+    if path is None:
+      return False
+    fd = open_device(path)
+  except (OSError, RuntimeError):
+    return False
+  try:
+    fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0x40, 0xF3, 1 if enabled else 0, 0, 0, 2000, None))
+    # Power-on can take a moment to train the PCIe link; power-off gets a
+    # longer window because the device may stop answering once the rail drops.
+    for _ in range(20 if enabled else 4):
+      buf = (ctypes.c_ubyte * 1)()
+      fcntl.ioctl(fd, USBDEVFS_CONTROL, Ctrl(0xC0, 0xE4, 0xB450, 0, 1, 1000, ctypes.cast(buf, ctypes.c_void_p)))
+      if enabled:
+        if buf[0] == 0x78:  # LTSSM L0
+          return True
+      elif buf[0] != 0x78:
+        return True  # link left L0: the rail is down
+      time.sleep(0.1 if enabled else 0.5)
+    return False
+  except OSError:
+    # A read that fails after F3=0 means the device already stopped responding.
+    return not enabled
+  finally:
+    os.close(fd)
+
+
+def link_up() -> bool:
+  # asm enumerates on USB-C alone, gpu is only usable once pcie link is up
+  return set_pcie_power(True)
 
 
 def claim_interface(path, setup=False):
