@@ -20,6 +20,8 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
+BOTTOM_UI_FONT_SIZE = 38
+
 _rotated_text_cache: dict[tuple[int, str, int], rl.RenderTexture] = {}
 
 
@@ -45,7 +47,7 @@ def draw_text_rotated(font: rl.Font, text: str, position: rl.Vector2, rotation: 
 
 def get_bottom_dev_ui_offset():
   if ui_state.developer_ui in (DeveloperUiState.BOTTOM, DeveloperUiState.BOTH):
-    return 90
+    return 64
   return 0
 
 
@@ -170,12 +172,12 @@ class DeveloperUiRenderer(Widget):
     if not elements:
       return
 
-    # single row at the requested 55 px (shrinks only if the content would overflow)
+    # single row at the requested 38 px (shrinks only if the content would overflow)
     margin = 12
     min_gap = 8
     n = len(elements)
     available = rect.width - 2 * margin - (n + 1) * min_gap
-    font_size = 55
+    font_size = BOTTOM_UI_FONT_SIZE
     widths = []
     while font_size > 16:
       widths = []
