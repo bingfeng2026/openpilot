@@ -3,7 +3,7 @@ import numpy as np
 import raylib_nb as rl
 from dataclasses import dataclass, field
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
-from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
 from openpilot.system.ui.widgets import Widget
 
@@ -254,12 +254,18 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
 
   def _draw_lane_lines(self):
     """Draw lane lines and road edges"""
+    lane_line_rgb = {
+      UIStatus.ENGAGED: (0, 255, 64),
+      UIStatus.LAT_ONLY: (0, 220, 200),
+    }
+    active_lane_color = lane_line_rgb.get(ui_state.status, (255, 255, 255))
     for i, lane_line in enumerate(self._lane_lines):
       if lane_line.projected_points.size == 0:
         continue
 
       alpha = np.clip(self._lane_line_probs[i], 0.0, 0.7)
-      color = rl.Color(255, 255, 255, int(alpha * 255))
+      rgb = active_lane_color if i in (1, 2) else (255, 255, 255)
+      color = rl.Color(*rgb, int(alpha * 255))
       draw_polygon(self._rect, lane_line.projected_points, color)
 
     for i, road_edge in enumerate(self._road_edges):

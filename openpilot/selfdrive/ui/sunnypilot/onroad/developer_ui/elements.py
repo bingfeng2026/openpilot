@@ -5,7 +5,6 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 import raylib_nb as rl
-import time
 from dataclasses import dataclass
 
 from openpilot.cereal import log
@@ -286,14 +285,15 @@ class StorageElement:
 
 class MemoryUsageElement:
   def __init__(self):
-    self.unit = "%"
+    self.unit = ""
 
   def update(self, sm, is_metric: bool) -> UiElement:
     if not sm.valid['deviceState']:
-      return UiElement("-", "内存占用", self.unit, rl.WHITE)
+      return UiElement("-", "内存", self.unit, rl.WHITE)
 
-    mem_percent = int(round(sm['deviceState'].memoryUsagePercent))
-    value = f"{mem_percent}"
+    device_state = sm['deviceState']
+    mem_percent = int(round(device_state.memoryUsagePercent))
+    memory_temp = device_state.memoryTempC
 
     # color: higher memory usage -> more severe
     if mem_percent >= 95:
@@ -303,7 +303,12 @@ class MemoryUsageElement:
     else:
       color = rl.Color(0, 255, 0, 200)
 
-    return UiElement(value, "内存占用", self.unit, color)
+    value_parts = [
+      (f"{memory_temp:.0f}", color), (" ", rl.WHITE), ("°C", rl.WHITE), (" ", rl.WHITE),
+      (f"{mem_percent}", color), (" ", rl.WHITE), ("%", rl.WHITE),
+    ]
+    value = "".join(text for text, _ in value_parts)
+    return UiElement(value, "内存", self.unit, color, value_parts=value_parts)
 
 
 class LatAccelFactorElement:
@@ -322,16 +327,18 @@ class LatAccelFactorElement:
 
 class CpuTempMaxElement:
   def __init__(self):
-    self.unit = "°C"
+    self.unit = ""
 
   def update(self, sm, is_metric: bool) -> UiElement:
     if not sm.valid['deviceState']:
-      return UiElement("-", "CPU温度", self.unit, rl.WHITE)
+      return UiElement("-", "CPU", self.unit, rl.WHITE)
 
+    device_state = sm['deviceState']
     # cpuTempC is a list (multiple cores), get the maximum temperature
-    cpu_temps = sm['deviceState'].cpuTempC
+    cpu_temps = device_state.cpuTempC
     max_cpu_temp = max(cpu_temps) if cpu_temps else 0.0
-    value = f"{max_cpu_temp:.0f}"
+    cpu_usages = device_state.cpuUsagePercent
+    cpu_usage = int(round(sum(cpu_usages) / len(cpu_usages))) if cpu_usages else 0
 
     # color based on temperature threshold
     if max_cpu_temp >= 95:
@@ -343,7 +350,12 @@ class CpuTempMaxElement:
     else:
       color = rl.Color(0, 255, 0, 200)
 
-    return UiElement(value, "CPU温度", self.unit, color)
+    value_parts = [
+      (f"{max_cpu_temp:.0f}", color), (" ", rl.WHITE), ("°C", rl.WHITE), (" ", rl.WHITE),
+      (f"{cpu_usage}", color), (" ", rl.WHITE), ("%", rl.WHITE),
+    ]
+    value = "".join(text for text, _ in value_parts)
+    return UiElement(value, "CPU", self.unit, color, value_parts=value_parts)
 
 
 class EgpuElement:
@@ -402,111 +414,6 @@ class SteeringTorqueEpsElement:
     steering_torque_eps = sm['carState'].steeringTorqueEps
     value = f"{abs(steering_torque_eps):.1f}"
     return UiElement(value, "E.T.", self.unit, rl.WHITE)
-
-
-class MemStorageElement:
-  """`MEM 62% 存储 82%` - RAM usage and free disk in one group."""
-
-  def update(self, sm, is_metric: bool) -> UiElement:
-    if not sm.valid['deviceState']:
-      return UiElement("-", "", "", rl.WHITE)
-
-    d = sm['deviceState']
-    mem_percent = int(round(d.memoryUsagePercent))
-    free_percent = int(round(float(d.freeSpacePercent)))
-
-    if mem_percent >= 95:
-      mem_color = rl.RED
-    elif mem_percent >= 85:
-      mem_color = rl.Color(255, 188, 0, 200)
-    else:
-      mem_color = rl.Color(0, 255, 0, 200)
-
-    if free_percent <= 2:
-      free_color = rl.RED
-    elif free_percent < 10:
-      free_color = rl.Color(255, 188, 0, 200)
-    else:
-      free_color = rl.Color(0, 255, 0, 200)
-
-    parts = [
-      ("MEM ", rl.WHITE), (f"{mem_percent}", mem_color), ("%  ", rl.WHITE),
-      ("存储 ", rl.WHITE), (f"{free_percent}", free_color), ("%", rl.WHITE),
-    ]
-    return UiElement("".join(text for text, _ in parts), "", "", rl.WHITE, value_parts=parts)
-
-
-class CpuSocElement:
-  """`CPU 63°C SoC 45%` - hottest CPU core and overall SoC (all-core) load."""
-
-  def update(self, sm, is_metric: bool) -> UiElement:
-    if not sm.valid['deviceState']:
-      return UiElement("-", "", "", rl.WHITE)
-
-    d = sm['deviceState']
-    cpu_temps = d.cpuTempC
-    max_cpu_temp = max(cpu_temps) if cpu_temps else 0.0
-    usage = list(d.cpuUsagePercent)
-    soc_usage = sum(usage) / len(usage) if usage else 0.0
-
-    if max_cpu_temp >= 95:
-      temp_color = rl.RED
-    elif max_cpu_temp >= 85:
-      temp_color = rl.Color(255, 188, 0, 200)
-    elif max_cpu_temp >= 75:
-      temp_color = rl.Color(255, 230, 0, 200)
-    else:
-      temp_color = rl.Color(0, 255, 0, 200)
-
-    if soc_usage >= 90:
-      soc_color = rl.RED
-    elif soc_usage >= 70:
-      soc_color = rl.Color(255, 188, 0, 200)
-    else:
-      soc_color = rl.Color(0, 255, 0, 200)
-
-    parts = [
-      ("CPU ", rl.WHITE), (f"{max_cpu_temp:.0f}", temp_color), ("°C  ", rl.WHITE),
-      ("SoC ", rl.WHITE), (f"{soc_usage:.0f}", soc_color), ("%", rl.WHITE),
-    ]
-    return UiElement("".join(text for text, _ in parts), "", "", rl.WHITE, value_parts=parts)
-
-
-class ModelStatsElement:
-  """`BIG 20Hz 8.2ms` - big/small model, measured model rate and inference time."""
-
-  WINDOW_S = 3.0
-
-  def __init__(self):
-    self._samples: list[tuple[float, int]] = []
-    self._hz: float | None = None
-
-  def update(self, sm, is_metric: bool) -> UiElement:
-    if not sm.valid['modelV2']:
-      return UiElement("BIG - -", "", "", rl.WHITE)
-
-    m = sm['modelV2']
-    now = time.monotonic()
-
-    if not self._samples or self._samples[-1][1] != m.frameId:
-      self._samples.append((now, m.frameId))
-      self._samples = [(t, f) for (t, f) in self._samples if now - t <= self.WINDOW_S]
-      if len(self._samples) >= 2:
-        t0, f0 = self._samples[0]
-        dt = now - t0
-        if dt > 0 and m.frameId >= f0:
-          self._hz = (m.frameId - f0) / dt
-
-    big = bool(m.big)
-    big_color = rl.Color(0, 255, 0, 200) if big else rl.Color(166, 166, 166, 255)
-    hz_text = f"{self._hz:.0f}" if self._hz is not None else "-"
-    exec_ms = m.modelExecutionTime
-
-    parts = [
-      ("BIG " if big else "SMALL ", big_color), (hz_text, rl.Color(0, 255, 0, 200)), ("Hz ", rl.WHITE),
-      (f"{exec_ms:.1f}", rl.Color(0, 255, 0, 200)), ("ms", rl.WHITE),
-    ]
-    return UiElement("".join(text for text, _ in parts), "", "", rl.WHITE, value_parts=parts)
 
 
 class GpsInfoElement:

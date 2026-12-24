@@ -12,43 +12,22 @@ from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
-from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop, smooth_value
-from openpilot.selfdrive.controls.lib.tesla_custom_config import GAS_COAST_PROFILES, load_config as load_custom_config
+from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
-from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.approach import approach_accel
-from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.controller import E2ESetSpeedController
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
 A_FORCE_DECEL_MIN = -1.2  # unresponsive driver, soft disable
-# Smooth Tesla-EAP-style coasting back to set speed after gas pedal override release
-A_GAS_COAST_MIN = -0.20      # m/s^2 (~-0.72 kph/s), natural EV coasting instead of active -0.50 regen
-J_GAS_COAST_DECEL = 0.25     # m/s^3, gentle onset of coasting deceleration
-GAS_COAST_TAU = 2.0          # s, smooth taper as speed converges to v_cruise
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
 
-def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_CRUISE_MIN,
-                     gas_coast=False, coast_profile=None):
-  j_cruise = np.interp(v_ego, J_CRUISE_BP, J_CRUISE_VALS)
-  if gas_coast and v_ego > v_cruise:
-    a_coast_min = coast_profile["a_min"] if coast_profile else A_GAS_COAST_MIN
-    j_coast_decel = coast_profile["j_decel"] if coast_profile else J_GAS_COAST_DECEL
-    coast_tau = coast_profile["tau"] if coast_profile else GAS_COAST_TAU
-    target_accel = smooth_value(v_cruise - v_ego, min(a_cruise_prev, 0.0), tau=coast_tau, dt=dt)
-    target_accel = np.clip(target_accel, a_coast_min, 0.0)
-    if a_cruise_prev > 0.0:
-      # Release positive accel promptly on gas lift without overshooting into braking
-      a_low = max(a_cruise_prev - 2.0 * j_cruise * dt, -j_coast_decel * dt)
-    else:
-      a_low = min(a_cruise_prev, a_target_prev if a_target_prev is not None else a_cruise_prev) - j_coast_decel * dt
-    return float(np.clip(target_accel, a_low, a_cruise_prev + j_cruise * dt))
-
+def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_CRUISE_MIN):
   target_accel = np.clip(v_cruise - v_ego, a_min, ACCEL_MAX)
+  j_cruise = np.interp(v_ego, J_CRUISE_BP, J_CRUISE_VALS)
   target_accel = float(np.clip(target_accel, min(a_cruise_prev, a_target_prev) - j_cruise * dt, a_cruise_prev + j_cruise * dt))
 
   return target_accel
@@ -63,18 +42,11 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.dt = dt
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
-    self.e2e_set_speed = E2ESetSpeedController(dt=self.dt)
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a
     self.output_a_target = init_a
     self.output_should_stop = False
-    self._is_tesla = CP.brand == "tesla"
-    self.gas_pressed_while_engaged = False
-    self.gas_coast_active = False
-    self.gas_coast_v_cruise = 0.0
-    self.coast_profile = GAS_COAST_PROFILES[1]
-    self._custom_cfg_frame = 0
 
     self.v_desired_trajectory = np.zeros(CONTROL_N)
     self.a_desired_trajectory = np.zeros(CONTROL_N)
@@ -148,47 +120,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, prev_output_a_target, self.dt, a_cruise_min)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
-    steer_lat_accel = sm['controlsState'].curvature * v_ego ** 2
-    a_chill = min(output_a_target_mpc, self.a_cruise,
-                  approach_accel(v_ego, self.output_v_target, personality))
-    output_a_target_e2e = self.e2e_set_speed.update(sm, output_a_target_e2e, a_chill,
-                                                    self.CP.openpilotLongitudinalControl,
-                                                    reset_state, steer_lat_accel)
-    if not self.e2e_set_speed.enabled:
-      output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
-    else:
-      self.accel_boost.reset()
-
-    # Smooth Tesla-EAP-style coasting (Scheme B): after releasing the accelerator above the
-    # unchanged cruise set speed, coast gently back to it. Exit on gas again, brake, disengage,
-    # a manual set-speed drop, SCC/SLA taking over, or once the speed is back at the set speed.
-    engaged = sm['selfdriveState'].enabled and not sm['controlsState'].forceDecel and not sm['carState'].brakePressed
-    if not self._is_tesla or not engaged or not v_cruise_initialized:
-      self.gas_pressed_while_engaged = False
-      self.gas_coast_active = False
-    elif sm['carState'].gasPressed:
-      self.gas_pressed_while_engaged = True
-      self.gas_coast_active = False
-    else:
-      if self.gas_pressed_while_engaged:
-        self.gas_pressed_while_engaged = False
-        if v_ego > v_cruise + 0.3 and self.source == LongitudinalPlanSource.cruise:
-          self.gas_coast_active = True
-          self.gas_coast_v_cruise = v_cruise
-      if self.gas_coast_active:
-        if (v_ego <= v_cruise + 0.15 or v_cruise < self.gas_coast_v_cruise - 0.2 or
-            self.source != LongitudinalPlanSource.cruise):
-          self.gas_coast_active = False
-        elif v_cruise > self.gas_coast_v_cruise:
-          self.gas_coast_v_cruise = v_cruise
-
-    if self._custom_cfg_frame % max(1, int(round(1.0 / self.dt))) == 0:
-      self.coast_profile = GAS_COAST_PROFILES[load_custom_config()["coast_level"]]
-    self._custom_cfg_frame += 1
-
-    self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, prev_output_a_target, self.dt,
-                                     a_cruise_min, gas_coast=self.gas_coast_active, coast_profile=self.coast_profile)
-    cruise_should_stop = should_stop(v_ego, self.a_cruise)
+    output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),

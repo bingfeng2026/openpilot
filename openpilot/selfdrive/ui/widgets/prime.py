@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import raylib_nb as rl
 
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -30,11 +32,14 @@ class PrimeWidget(Widget):
     w = rect.width - 160
 
     # Title
-    gui_label(rl.Rectangle(x, y, w, 90), tr("Upgrade Now"), 75, font_weight=FontWeight.BOLD)
+    now = datetime.now()
+    meridiem = "AM" if now.hour < 12 else "PM"
+    time_text = f"{now:%Y年%m月%d日 %I:%M:%S} {meridiem}"
+    font = gui_app.font(FontWeight.NORMAL)
+    rl.draw_text_ex(font, time_text, rl.Vector2(x, y), 56, 0, rl.WHITE)
 
     # Description with wrapping
     desc_y = y + 140
-    font = gui_app.font(FontWeight.NORMAL)
     wrapped_text = "\n".join(wrap_text(font, tr("Become a comma prime member at connect.comma.ai"), 56, int(w)))
     text_size = measure_text_cached(font, wrapped_text, 56)
     rl.draw_text_ex(font, wrapped_text, rl.Vector2(x, desc_y), 56, 0, rl.WHITE)

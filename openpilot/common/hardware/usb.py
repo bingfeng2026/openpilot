@@ -1,5 +1,4 @@
 import os
-import re
 from pathlib import Path
 
 CHESTNUT_FW_VERSION = "8516b768"
@@ -10,14 +9,6 @@ USB_DEVICES_PATH = Path("/sys/bus/usb/devices")
 TYPEC_CC_ORIENTATION_PATH = Path("/sys/class/power_supply/usb/typec_cc_orientation")
 UDC_PATH = Path("/sys/class/udc")
 PRIMARY_USB_CONTROLLER = "a600000.ssusb"
-
-
-def is_chestnut_runtime_device(device: dict) -> bool:
-  usb_id = (device["vendorId"], device["productId"])
-  if usb_id in CHESTNUT_USB_IDS:
-    return device["product"] in (CHESTNUT_USB_PRODUCT, "custom ed4e39b7-CLEAN")
-  return (usb_id == (0xADD1, 0x0002) and device["manufacturer"] == "tiny" and
-          re.fullmatch(r"custom [0-9a-f]{8}-UT3G-DUAL", device["product"]) is not None)
 
 
 def is_chestnut_usb_id(vendor_id: int, product_id: int, include_bootloader: bool = False) -> bool:
@@ -110,7 +101,7 @@ def set_usb_state(device_state, devices: list[dict]) -> None:
     entry.linkErrorCount = device["linkErrorCount"]
     entry.usb3Lane = device.get("usb3Lane", "unknown")
 
-    if is_chestnut_runtime_device(device):
+    if is_chestnut_usb_id(entry.vendorId, entry.productId):
       chestnut_present = True
 
   device_state.chestnutPresent = chestnut_present
