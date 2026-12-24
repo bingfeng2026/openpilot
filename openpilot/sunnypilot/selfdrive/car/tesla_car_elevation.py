@@ -22,7 +22,7 @@ def decode_mcu_elevation(data: bytes) -> float | None:
   if len(data) < 4:
     return None
   raw = int.from_bytes(data[:4], "little", signed=True)
-  elevation = raw * 0.1
+  elevation = raw / 10.0
   if not math.isfinite(elevation) or not MIN_VALID_M <= elevation <= MAX_VALID_M:
     return None
   return elevation
