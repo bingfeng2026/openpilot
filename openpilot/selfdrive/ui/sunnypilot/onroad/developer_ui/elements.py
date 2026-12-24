@@ -286,14 +286,15 @@ class StorageElement:
 
 class MemoryUsageElement:
   def __init__(self):
-    self.unit = "%"
+    self.unit = ""
 
   def update(self, sm, is_metric: bool) -> UiElement:
     if not sm.valid['deviceState']:
-      return UiElement("-", "内存占用", self.unit, rl.WHITE)
+      return UiElement("-", "内存", self.unit, rl.WHITE)
 
-    mem_percent = int(round(sm['deviceState'].memoryUsagePercent))
-    value = f"{mem_percent}"
+    device_state = sm['deviceState']
+    mem_percent = int(round(device_state.memoryUsagePercent))
+    memory_temp = device_state.memoryTempC
 
     # color: higher memory usage -> more severe
     if mem_percent >= 95:
@@ -303,7 +304,12 @@ class MemoryUsageElement:
     else:
       color = rl.Color(0, 255, 0, 200)
 
-    return UiElement(value, "内存占用", self.unit, color)
+    value_parts = [
+      (f"{memory_temp:.0f}", color), (" ", rl.WHITE), ("°C", rl.WHITE), (" ", rl.WHITE),
+      (f"{mem_percent}", color), (" ", rl.WHITE), ("%", rl.WHITE),
+    ]
+    value = "".join(text for text, _ in value_parts)
+    return UiElement(value, "内存", self.unit, color, value_parts=value_parts)
 
 
 class LatAccelFactorElement:
@@ -322,16 +328,18 @@ class LatAccelFactorElement:
 
 class CpuTempMaxElement:
   def __init__(self):
-    self.unit = "°C"
+    self.unit = ""
 
   def update(self, sm, is_metric: bool) -> UiElement:
     if not sm.valid['deviceState']:
-      return UiElement("-", "CPU温度", self.unit, rl.WHITE)
+      return UiElement("-", "CPU", self.unit, rl.WHITE)
 
+    device_state = sm['deviceState']
     # cpuTempC is a list (multiple cores), get the maximum temperature
-    cpu_temps = sm['deviceState'].cpuTempC
+    cpu_temps = device_state.cpuTempC
     max_cpu_temp = max(cpu_temps) if cpu_temps else 0.0
-    value = f"{max_cpu_temp:.0f}"
+    cpu_usages = device_state.cpuUsagePercent
+    cpu_usage = int(round(sum(cpu_usages) / len(cpu_usages))) if cpu_usages else 0
 
     # color based on temperature threshold
     if max_cpu_temp >= 95:
@@ -343,7 +351,12 @@ class CpuTempMaxElement:
     else:
       color = rl.Color(0, 255, 0, 200)
 
-    return UiElement(value, "CPU温度", self.unit, color)
+    value_parts = [
+      (f"{max_cpu_temp:.0f}", color), (" ", rl.WHITE), ("°C", rl.WHITE), (" ", rl.WHITE),
+      (f"{cpu_usage}", color), (" ", rl.WHITE), ("%", rl.WHITE),
+    ]
+    value = "".join(text for text, _ in value_parts)
+    return UiElement(value, "CPU", self.unit, color, value_parts=value_parts)
 
 
 class EgpuElement:
@@ -405,7 +418,7 @@ class SteeringTorqueEpsElement:
 
 
 class MemStorageElement:
-  """`MEM 62% 存储 82%` - RAM usage and free disk in one group."""
+  """`MEM 45°C 62% 存储 82%` - RAM temperature/usage and free disk in one group."""
 
   def update(self, sm, is_metric: bool) -> UiElement:
     if not sm.valid['deviceState']:
@@ -413,6 +426,7 @@ class MemStorageElement:
 
     d = sm['deviceState']
     mem_percent = int(round(d.memoryUsagePercent))
+    memory_temp = d.memoryTempC
     free_percent = int(round(float(d.freeSpacePercent)))
 
     if mem_percent >= 95:
@@ -430,7 +444,8 @@ class MemStorageElement:
       free_color = rl.Color(0, 255, 0, 200)
 
     parts = [
-      ("MEM ", rl.WHITE), (f"{mem_percent}", mem_color), ("%  ", rl.WHITE),
+      ("MEM ", rl.WHITE), (f"{memory_temp:.0f}", mem_color), ("°C ", rl.WHITE),
+      (f"{mem_percent}", mem_color), ("%  ", rl.WHITE),
       ("存储 ", rl.WHITE), (f"{free_percent}", free_color), ("%", rl.WHITE),
     ]
     return UiElement("".join(text for text, _ in parts), "", "", rl.WHITE, value_parts=parts)

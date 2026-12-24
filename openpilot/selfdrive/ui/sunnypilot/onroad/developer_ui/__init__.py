@@ -160,10 +160,10 @@ class DeveloperUiRenderer(Widget):
     sm = ui_state.sm
 
     elements = [
-      # 4 groups: model+eGPU telemetry | RAM+disk | CPU temp+SoC load | GPS altitude
+      # 4 groups: model+eGPU telemetry | CPU temp+SoC load | RAM temp/usage+disk | GPS altitude
       self.egpu_elem.update(sm, ui_state.chestnut_state),
-      self.mem_storage_elem.update(sm, ui_state.is_metric),
       self.cpu_soc_elem.update(sm, ui_state.is_metric),
+      self.mem_storage_elem.update(sm, ui_state.is_metric),
       self.altitude_elem.update(sm, ui_state.is_metric),
     ]
 
